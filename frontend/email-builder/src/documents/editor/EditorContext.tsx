@@ -45,8 +45,10 @@ export function useDocument() {
   return editorStateStore((s) => s.document);
 }
 
-export function subscribeDocument (listener: (selectedState: TEditorConfiguration, previousSelectedState: TEditorConfiguration) => void) {
-  editorStateStore.subscribe((state) => state.document, listener)
+// Returns an unsubscribe function. Callers must call it when they go away, otherwise
+// listeners pile up and each document change runs every one of them.
+export function subscribeDocument(listener: (selectedState: TEditorConfiguration, previousSelectedState: TEditorConfiguration) => void) {
+  return editorStateStore.subscribe((state) => state.document, listener);
 }
 
 export function useSelectedBlockId() {

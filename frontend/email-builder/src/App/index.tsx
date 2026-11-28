@@ -40,20 +40,34 @@ export default function App(props: AppProps) {
   const marginLeftTransition = useDrawerTransition('margin-left', samplesDrawerOpen);
   const marginRightTransition = useDrawerTransition('margin-right', inspectorDrawerOpen);
 
-  if (props.data) {
-    setDocument(props.data)
-  } else {
-    setDocument(DEFAULT_SOURCE)
+  // Load the initial document once, during the first render so the canvas never shows
+  // anything else. This must not run on later re-renders (e.g. while the side panel is
+  // being resized), as each call replaces the document and fires the change listener.
+  const initialized = React.useRef(false);
+  if (!initialized.current) {
+    initialized.current = true;
+    setDocument(props.data ? props.data : DEFAULT_SOURCE);
   }
 
-  if (props.onChange) {
-    subscribeDocument ((document) => {
-      props.onChange?.(
+  // Keep the latest callback in a ref so the single subscription below always calls it.
+  const onChangeRef = React.useRef(props.onChange);
+  onChangeRef.current = props.onChange;
+
+  // Subscribe to document changes exactly once per mount. Subscribing in the render body
+  // added a new listener on every re-render, so each keystroke re-rendered the full
+  // email HTML once per accumulated listener.
+  React.useEffect(() => {
+    return subscribeDocument((document) => {
+      const onChange = onChangeRef.current;
+      if (!onChange) {
+        return;
+      }
+      onChange(
         document,
         renderHtmlWithMeta(document, { rootBlockId: 'root', outlook: Boolean(document.root?.data?.outlook) })
-      )
-    })
-  }
+      );
+    });
+  }, []);
 
   return (
     <>
