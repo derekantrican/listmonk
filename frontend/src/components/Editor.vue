@@ -50,8 +50,8 @@
         </div>
       </div>
       <div class="column is- has-text-right">
-        <b-button v-if="self.contentType === 'visual'" @click="isFullscreen = true" type="is-primary is-outlined"
-          class="mr-3" data-cy="btn-fullscreen-editor">
+        <b-button v-if="self.contentType === 'visual'" @click="isFullscreen = true" type="is-primary"
+          icon-left="fullscreen" class="mr-3" data-cy="btn-fullscreen-editor">
           {{ $t('campaigns.fullScreenEditor') }}
         </b-button>
         <b-button @click="onTogglePreview" type="is-primary" icon-left="file-find-outline" data-cy="btn-preview"
@@ -412,3 +412,19 @@ export default {
 };
 
 </script>
+
+<style lang="css">
+/* The bundled fontello subset has no fullscreen glyph, so draw the MDI
+   "fullscreen" icon via a mask. It inherits size and colour like the font icons. */
+.mdi-fullscreen:before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin: 0 .2em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+</style>
