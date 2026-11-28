@@ -1,5 +1,11 @@
 <template>
-  <div class="visual-editor-wrapper">
+  <div class="visual-editor-wrapper" :class="{ 'is-fullscreen': fullscreen }">
+    <div v-if="fullscreen" class="visual-editor-fullscreen-bar">
+      <b-button @click="$emit('exit-fullscreen')" type="is-primary" size="is-small"
+        data-cy="btn-exit-fullscreen-editor">
+        {{ $t('campaigns.exitFullScreenEditor') }}
+      </b-button>
+    </div>
     <iframe ref="visualEditor" id="visual-editor" class="visual-editor email-builder-container"
       title="Visual email editor" />
 
@@ -25,6 +31,14 @@ export default {
   props: {
     source: { type: String, default: '' },
     height: { type: String, default: 'auto' },
+    fullscreen: { type: Boolean, default: false },
+  },
+
+  watch: {
+    fullscreen(on) {
+      // Prevent the page behind the full screen editor from scrolling.
+      document.documentElement.classList.toggle('visual-editor-fullscreen-open', on);
+    },
   },
 
   data() {
@@ -164,8 +178,9 @@ export default {
     window.addEventListener('message', this.onSidebarMount, false);
   },
 
-  unmounted() {
+  beforeDestroy() {
     window.removeEventListener('message', this.onSidebarMount, false);
+    document.documentElement.classList.remove('visual-editor-fullscreen-open');
   },
 };
 </script>
@@ -182,5 +197,36 @@ export default {
   border: none;
   width: 100%;
   min-height: 500px;
+}
+
+/* Full screen mode: pin the editor over the whole viewport. The z-index sits
+   above the navbar/sidebar but below modals (950, see style.scss) so the
+   preview and media picker still open on top. */
+.visual-editor-wrapper.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  border: none;
+  background: #fff;
+}
+
+.visual-editor-wrapper.is-fullscreen #visual-editor {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+}
+
+.visual-editor-fullscreen-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #eaeaea;
+}
+
+html.visual-editor-fullscreen-open {
+  overflow: hidden;
 }
 </style>

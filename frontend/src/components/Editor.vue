@@ -50,6 +50,10 @@
         </div>
       </div>
       <div class="column is- has-text-right">
+        <b-button v-if="self.contentType === 'visual'" @click="isFullscreen = true" type="is-primary is-outlined"
+          class="mr-3" data-cy="btn-fullscreen-editor">
+          {{ $t('campaigns.fullScreenEditor') }}
+        </b-button>
         <b-button @click="onTogglePreview" type="is-primary" icon-left="file-find-outline" data-cy="btn-preview"
           aria-keyshortcuts="F9">
           <span class="has-kbd">{{ $t('campaigns.preview') }} <span class="kbd">F9</span></span>
@@ -62,7 +66,7 @@
 
     <!-- visual editor //-->
     <visual-editor v-if="self.contentType === 'visual'" :source="self.bodySource" @change="onVisualEditorChange"
-      height="65vh" ref="visualEditor" />
+      height="65vh" ref="visualEditor" :fullscreen="isFullscreen" @exit-fullscreen="isFullscreen = false" />
 
     <!-- raw html editor //-->
     <code-editor lang="html" v-if="self.contentType === 'html'" v-model="self.body" key="editor-html" />
@@ -125,6 +129,7 @@ export default {
   data() {
     return {
       isPreviewing: false,
+      isFullscreen: false,
       isVisualTplSelector: false,
       isVisualTplDisabled: false,
       contentTypeSel: this.$props.value.contentType,
@@ -243,6 +248,12 @@ export default {
     },
 
     onKeyboardShortcut(e) {
+      // On Escape, exit the full screen editor (unless the preview is open,
+      // in which case Escape closes the preview first).
+      if (e.key === 'Escape' && this.isFullscreen && !this.isPreviewing) {
+        this.isFullscreen = false;
+      }
+
       // On F9, toggle the preview.
       if (e.key === 'F9') {
         this.onTogglePreview();
@@ -368,6 +379,12 @@ export default {
   },
 
   watch: {
+    'self.contentType': function onContentType(to) {
+      if (to !== 'visual') {
+        this.isFullscreen = false;
+      }
+    },
+
     validTemplates() {
       // When the filtered list of validTemplates changes (visual vs. regular),
       // select the appropriate 'default' in the template select list.

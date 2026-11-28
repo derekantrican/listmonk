@@ -70,6 +70,8 @@
     "campaigns.pause": "Pause",
     "campaigns.plainText": "Plain text",
     "campaigns.preview": "Preview",
+    "campaigns.fullScreenEditor": "Full screen editor",
+    "campaigns.exitFullScreenEditor": "Exit full screen",
     "campaigns.progress": "Progress",
     "campaigns.queryPlaceholder": "Name or subject",
     "campaigns.rateMinuteShort": "min",
