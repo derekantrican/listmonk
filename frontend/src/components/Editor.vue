@@ -66,7 +66,8 @@
 
     <!-- visual editor //-->
     <visual-editor v-if="self.contentType === 'visual'" :source="self.bodySource" @change="onVisualEditorChange"
-      height="65vh" ref="visualEditor" :fullscreen="isFullscreen" @exit-fullscreen="isFullscreen = false" />
+      height="65vh" ref="visualEditor" :fullscreen="isFullscreen" @exit-fullscreen="isFullscreen = false"
+      :can-save="canSave" :saving="saving" @save="$emit('save')" />
 
     <!-- raw html editor //-->
     <code-editor lang="html" v-if="self.contentType === 'html'" v-model="self.body" key="editor-html" />
@@ -111,6 +112,9 @@ export default {
     title: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
     templates: { type: Array, default: null },
+    // Show a "Save changes" button in the full screen visual editor (emits `save`).
+    canSave: { type: Boolean, default: false },
+    saving: { type: Boolean, default: false },
 
     // value is provided by the parent component.
     // Throught the editor, `this.self` (a mutable clone of `value`) is used,

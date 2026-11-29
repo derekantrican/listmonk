@@ -183,7 +183,8 @@
 
       <b-tab-item :label="$t('campaigns.content')" icon="text" :disabled="isNew" value="content">
         <editor v-if="data.id" v-model="form.content" :id="data.id" :title="data.name" :disabled="!canEdit"
-          :templates="templates" :content-types="contentTypes" />
+          :templates="templates" :content-types="contentTypes"
+          :can-save="isEditing && canEdit && canManage" :saving="loading.campaigns" @save="onSubmit('update')" />
 
         <div class="columns">
           <div class="column is-6">

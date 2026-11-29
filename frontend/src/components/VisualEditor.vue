@@ -1,6 +1,10 @@
 <template>
   <div class="visual-editor-wrapper" :class="{ 'is-fullscreen': fullscreen }">
     <div v-if="fullscreen" class="visual-editor-fullscreen-bar">
+      <b-button v-if="canSave" @click="$emit('save')" :loading="saving" type="is-primary" size="is-small"
+        icon-left="content-save-outline" class="mr-2" data-cy="btn-save-fullscreen-editor">
+        {{ $t('globals.buttons.saveChanges') }}
+      </b-button>
       <b-button @click="$emit('exit-fullscreen')" type="is-primary" size="is-small"
         data-cy="btn-exit-fullscreen-editor">
         {{ $t('campaigns.exitFullScreenEditor') }}
@@ -32,6 +36,9 @@ export default {
     source: { type: String, default: '' },
     height: { type: String, default: 'auto' },
     fullscreen: { type: Boolean, default: false },
+    // Show a "Save changes" button in the full screen bar (emits `save`).
+    canSave: { type: Boolean, default: false },
+    saving: { type: Boolean, default: false },
   },
 
   watch: {
