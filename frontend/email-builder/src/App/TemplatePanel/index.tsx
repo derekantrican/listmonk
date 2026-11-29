@@ -19,6 +19,7 @@ import HtmlPanel from './HtmlPanel';
 import ImportJson from './ImportJson';
 import JsonPanel from './JsonPanel';
 import MainTabsGroup from './MainTabsGroup';
+import PrintHtml from './PrintHtml';
 
 export default function TemplatePanel() {
   const document = useDocument();
@@ -89,8 +90,9 @@ export default function TemplatePanel() {
         alignItems="center"
       >
         <Stack px={2} direction="row" gap={2} width="100%" justifyContent="space-between" alignItems="center">
-          <Stack direction="row" spacing={2}>
+          <Stack direction="row" alignItems="center">
             <MainTabsGroup />
+            <PrintHtml />
           </Stack>
           {/* No room for these on narrow screens (and a phone is already the mobile view). */}
           <Stack direction="row" spacing={2} sx={{ display: { xs: 'none', sm: 'flex' } }}>
