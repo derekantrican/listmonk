@@ -14,7 +14,8 @@
           <div class="tile">
             <div class="tile is-parent is-vertical relative">
               <b-loading v-if="isCountsLoading" active :is-full-page="false" />
-              <article class="tile is-child notification" data-cy="lists">
+              <article class="tile is-child notification is-clickable" data-cy="lists" role="link" tabindex="0"
+                @click="goTo('lists')" @keydown.enter="goTo('lists')">
                 <div class="columns is-mobile">
                   <div class="column is-6">
                     <p class="title">
@@ -48,7 +49,8 @@
                 </div>
               </article><!-- lists -->
 
-              <article class="tile is-child notification" data-cy="campaigns">
+              <article class="tile is-child notification is-clickable" data-cy="campaigns" role="link" tabindex="0"
+                @click="goTo('campaigns')" @keydown.enter="goTo('campaigns')">
                 <div class="columns is-mobile">
                   <div class="column is-6">
                     <p class="title">
@@ -76,7 +78,8 @@
 
             <div class="tile is-parent relative">
               <b-loading v-if="isCountsLoading" active :is-full-page="false" />
-              <article class="tile is-child notification" data-cy="subscribers">
+              <article class="tile is-child notification is-clickable" data-cy="subscribers" role="link" tabindex="0"
+                @click="goTo('subscribers')" @keydown.enter="goTo('subscribers')">
                 <div class="columns is-mobile">
                   <div class="column is-6">
                     <p class="title">
@@ -118,7 +121,8 @@
           </div>
           <div class="tile is-parent relative">
             <b-loading v-if="isChartsLoading" active :is-full-page="false" />
-            <article class="tile is-child notification charts">
+            <article class="tile is-child notification charts is-clickable" role="link" tabindex="0"
+              @click="goTo('campaignAnalytics')" @keydown.enter="goTo('campaignAnalytics')">
               <div class="columns">
                 <div class="column is-6">
                   <h3 class="title is-size-6">
@@ -176,6 +180,10 @@ export default Vue.extend({
   },
 
   methods: {
+    goTo(name) {
+      this.$router.push({ name });
+    },
+
     fetchData() {
       this.isCountsLoading = true;
       this.isChartsLoading = true;

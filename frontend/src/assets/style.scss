@@ -764,6 +764,15 @@ section.dashboard {
   .tile.notification {
     @extend .box;
     padding: 10px;
+
+    &.is-clickable {
+      cursor: pointer;
+      transition: box-shadow 0.15s ease;
+
+      &:hover, &:focus-visible {
+        box-shadow: 0 0.5em 1em -0.125em rgba($black, 0.15), 0 0 0 1px rgba($black, 0.04);
+      }
+    }
   }
 
   .counts .column {
