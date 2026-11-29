@@ -33,13 +33,13 @@
             <div class="is-size-7">{{ profile.name }}</div>
           </b-navbar-item>
 
-          <b-navbar-item href="#">
-            <router-link to="/user/profile">
-              <b-icon icon="account-outline" /> {{ $t('users.profile') }}
-            </router-link>
+          <!-- The items themselves are the links: nesting a link inside the item's own
+               <a> splits them apart, so most clicks would only go to "#". -->
+          <b-navbar-item tag="router-link" to="/user/profile">
+            <b-icon icon="account-outline" /> {{ $t('users.profile') }}
           </b-navbar-item>
-          <b-navbar-item href="#">
-            <a href="#" @click.prevent="doLogout"><b-icon icon="logout-variant" /> {{ $t('users.logout') }}</a>
+          <b-navbar-item tag="a" href="#" @click.prevent="doLogout">
+            <b-icon icon="logout-variant" /> {{ $t('users.logout') }}
           </b-navbar-item>
         </b-navbar-dropdown>
       </template>
