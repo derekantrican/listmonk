@@ -10,6 +10,11 @@ export default defineConfig(({ _, mode }) => {
     plugins: [vue()],
     base: '/admin',
     mode,
+    define: {
+      // Changes on every build. Appended to un-hashed asset URLs (eg: the visual
+      // editor bundle) so browsers and proxies fetch the new copy after a deploy.
+      __BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

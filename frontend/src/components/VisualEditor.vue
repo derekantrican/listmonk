@@ -65,7 +65,9 @@ export default {
 
         const script = document.createElement('script');
         script.id = 'email-builder-script';
-        script.src = '/admin/static/email-builder/email-builder.umd.js';
+        // __BUILD_ID__ busts stale cached copies of this un-hashed file after a deploy.
+        // eslint-disable-next-line no-undef
+        script.src = `/admin/static/email-builder/email-builder.umd.js?v=${__BUILD_ID__}`;
         script.onload = () => {
           resolve();
         };
