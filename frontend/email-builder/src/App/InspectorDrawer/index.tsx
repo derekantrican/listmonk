@@ -1,12 +1,14 @@
 import React from 'react';
 
+import { CloseOutlined } from '@mui/icons-material';
 import {
-  Box, Drawer, Tab, Tabs,
+  Box, Drawer, IconButton, Tab, Tabs, useMediaQuery,
 } from '@mui/material';
 
 import {
-  reclampInspectorDrawerWidth, setInspectorDrawerResizing, setInspectorDrawerWidth, setSidebarTab, useInspectorDrawerOpen,
-  useInspectorDrawerResizing, useInspectorDrawerWidth, useSelectedSidebarTab,
+  NARROW_LAYOUT_QUERY, reclampInspectorDrawerWidth, setInspectorDrawerOpen, setInspectorDrawerResizing,
+  setInspectorDrawerWidth, setSidebarTab, useInspectorDrawerOpen, useInspectorDrawerResizing,
+  useInspectorDrawerWidth, useSelectedSidebarTab,
 } from '../../documents/editor/EditorContext';
 
 import ConfigurationPanel from './ConfigurationPanel';
@@ -17,6 +19,7 @@ export default function InspectorDrawer() {
   const inspectorDrawerOpen = useInspectorDrawerOpen();
   const width = useInspectorDrawerWidth();
   const dragging = useInspectorDrawerResizing();
+  const narrow = useMediaQuery(NARROW_LAYOUT_QUERY, { noSsr: true });
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -60,6 +63,10 @@ export default function InspectorDrawer() {
     }
   };
 
+  // On narrow screens the panel covers the whole editor (above the canvas) instead of
+  // sitting beside it, and can't be resized.
+  const panelWidth = narrow ? '100%' : width;
+
   return (
     <Drawer
       variant="persistent"
@@ -67,16 +74,23 @@ export default function InspectorDrawer() {
       className="sidebar"
       open={inspectorDrawerOpen}
       sx={{
-        width: inspectorDrawerOpen ? width : 0,
+        width: inspectorDrawerOpen && !narrow ? width : 0,
       }}
       // Make the drawer relative to the wrapper instead of body.
-      PaperProps={{ style: { position: 'absolute', zIndex: 0, userSelect: dragging ? 'none' : undefined } }}
+      PaperProps={{
+        style: {
+          position: 'absolute',
+          zIndex: narrow ? 2 : 0,
+          width: narrow ? '100%' : undefined,
+          userSelect: dragging ? 'none' : undefined,
+        },
+      }}
       ModalProps={{
         container: document.querySelector('.email-builder-container'),
         style: { position: 'absolute', zIndex: 0 },
       }}
     >
-      <Box
+      {!narrow && <Box
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -94,9 +108,10 @@ export default function InspectorDrawer() {
           opacity: 0.5,
           '&:hover': { backgroundColor: 'primary.main' },
         }}
-      />
+      />}
       <Box sx={{
-        width, height: 49, borderBottom: 1, borderColor: 'divider',
+        width: panelWidth, height: 49, borderBottom: 1, borderColor: 'divider',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
       }}
       >
         <Box px={2}>
@@ -105,8 +120,13 @@ export default function InspectorDrawer() {
             <Tab value="block-configuration" label="Inspect" />
           </Tabs>
         </Box>
+        {narrow && (
+          <IconButton onClick={() => setInspectorDrawerOpen(false)} sx={{ mr: 1 }} aria-label="Close panel">
+            <CloseOutlined fontSize="small" />
+          </IconButton>
+        )}
       </Box>
-      <Box sx={{ width, height: 'calc(100% - 49px)', overflow: 'auto' }}>
+      <Box sx={{ width: panelWidth, height: 'calc(100% - 49px)', overflow: 'auto' }}>
         {renderCurrentSidebarPanel()}
       </Box>
     </Drawer>

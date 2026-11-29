@@ -92,7 +92,8 @@ export default function TemplatePanel() {
           <Stack direction="row" spacing={2}>
             <MainTabsGroup />
           </Stack>
-          <Stack direction="row" spacing={2}>
+          {/* No room for these on narrow screens (and a phone is already the mobile view). */}
+          <Stack direction="row" spacing={2} sx={{ display: { xs: 'none', sm: 'flex' } }}>
             <DownloadJson />
             <ImportJson />
             <ToggleButtonGroup value={selectedScreenSize} exclusive size="small" onChange={handleScreenSizeChange}>
@@ -111,7 +112,7 @@ export default function TemplatePanel() {
         </Stack>
         <ToggleInspectorPanelButton />
       </Stack>
-      <Box sx={{ height: 'calc(100vh - 49px)', overflow: 'auto', minWidth: 370 }}>{renderMainPanel()}</Box>
+      <Box sx={{ height: 'calc(100vh - 49px)', overflow: 'auto', minWidth: { xs: 0, sm: 370 } }}>{renderMainPanel()}</Box>
     </>
   );
 }

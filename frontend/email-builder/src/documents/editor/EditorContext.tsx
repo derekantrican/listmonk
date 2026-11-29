@@ -8,6 +8,10 @@ import { TEditorConfiguration } from './core';
 export const INSPECTOR_MIN_WIDTH = 280;
 export const INSPECTOR_DEFAULT_WIDTH = 320;
 
+// Below this editor width there's no room for the canvas and the inspector side by
+// side, so the inspector becomes a full-width overlay that's closed by default.
+export const NARROW_LAYOUT_QUERY = '(max-width: 599px)';
+
 function clampInspectorWidth(width: number) {
   // Leave at least 320px for the canvas.
   const max = Math.max(INSPECTOR_MIN_WIDTH, window.innerWidth - 320);
@@ -136,6 +140,10 @@ export function setDocument(document: TValue['document']) {
       ...document,
     },
   });
+}
+
+export function setInspectorDrawerOpen(inspectorDrawerOpen: boolean) {
+  return editorStateStore.setState({ inspectorDrawerOpen });
 }
 
 export function toggleInspectorDrawerOpen() {

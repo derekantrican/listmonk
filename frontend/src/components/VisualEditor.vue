@@ -158,7 +158,8 @@ export default {
       <html>
         <head>
           <style>
-            body { margin: 0; padding: 0; }
+            /* overflow-x: the closed inspector panel sits just off the right edge. */
+            body { margin: 0; padding: 0; overflow-x: hidden; }
             #visual-editor-container { width: 100%; height: 100%; }
           </style>
         </head>

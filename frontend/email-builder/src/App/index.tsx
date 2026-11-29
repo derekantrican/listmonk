@@ -1,8 +1,11 @@
-import { Stack, useTheme } from '@mui/material';
+import { Stack, useMediaQuery, useTheme } from '@mui/material';
 import React from 'react';
 
 import { TEditorConfiguration } from '../documents/editor/core';
-import { setDocument, subscribeDocument, useInspectorDrawerOpen, useInspectorDrawerResizing, useInspectorDrawerWidth, useSamplesDrawerOpen } from '../documents/editor/EditorContext';
+import {
+  NARROW_LAYOUT_QUERY, setDocument, setInspectorDrawerOpen, subscribeDocument, useInspectorDrawerOpen,
+  useInspectorDrawerResizing, useInspectorDrawerWidth, useSamplesDrawerOpen,
+} from '../documents/editor/EditorContext';
 import { renderHtmlWithMeta } from '../utils';
 import InspectorDrawer from './InspectorDrawer';
 import TemplatePanel from './TemplatePanel';
@@ -36,6 +39,13 @@ export default function App(props: AppProps) {
   const inspectorDrawerWidth = useInspectorDrawerWidth();
   const resizing = useInspectorDrawerResizing();
   const samplesDrawerOpen = useSamplesDrawerOpen();
+  const narrow = useMediaQuery(NARROW_LAYOUT_QUERY, { noSsr: true });
+
+  // On narrow screens the inspector overlays the canvas, so start with it closed
+  // (and re-open it when the editor becomes wide again, e.g. leaving full screen).
+  React.useEffect(() => {
+    setInspectorDrawerOpen(!narrow);
+  }, [narrow]);
 
   const marginLeftTransition = useDrawerTransition('margin-left', samplesDrawerOpen);
   const marginRightTransition = useDrawerTransition('margin-right', inspectorDrawerOpen);
@@ -75,7 +85,7 @@ export default function App(props: AppProps) {
 
       <Stack
         sx={{
-          marginRight: inspectorDrawerOpen ? `${inspectorDrawerWidth}px` : 0,
+          marginRight: inspectorDrawerOpen && !narrow ? `${inspectorDrawerWidth}px` : 0,
           transition: resizing ? 'none' : [marginLeftTransition, marginRightTransition].join(', '),
           height: props.height ? props.height : 'auto',
         }}
