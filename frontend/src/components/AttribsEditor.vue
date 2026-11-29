@@ -20,10 +20,10 @@
             {{ e.value ? 'true' : 'false' }}
           </b-switch>
 
-          <b-numberinput v-else-if="typeof e.value === 'number'" :value="e.value" step="any" size="is-small"
-            controls-position="compact" @input="(v) => onNumber(e.key, v)" />
+          <b-numberinput v-else-if="typeof e.value === 'number'" :value="e.value" step="any"
+            controls-position="compact" class="attrib-number" @input="(v) => onNumber(e.key, v)" />
 
-          <b-input v-else-if="typeof e.value === 'string'" :value="e.value" size="is-small"
+          <b-input v-else-if="typeof e.value === 'string'" :value="e.value"
             @input="(v) => $emit('change', [e.key], v)" />
 
           <span v-else class="has-text-grey is-family-monospace is-size-7">null</span>
@@ -95,6 +95,17 @@ export default Vue.extend({
 .attrib-control {
   flex: 1 1 12rem;
   min-width: 0;
+  display: flex;
+  align-items: center;
+}
+/* The global `.field:not(:last-child)` margin and stray input margins would push it off-center in the row */
+.attrib-control >>> .b-numberinput.field {
+  margin-bottom: 0;
+  max-width: 14rem;
+}
+.attrib-control >>> .b-numberinput .control,
+.attrib-control >>> .b-numberinput .input {
+  margin: 0;
 }
 .attrib-nested {
   flex: 1 1 100%;
