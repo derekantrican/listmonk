@@ -30,6 +30,9 @@ type TValue = {
   inspectorDrawerWidth: number;
   inspectorDrawerResizing: boolean;
   samplesDrawerOpen: boolean;
+
+  // Bumped whenever the whole document is replaced (see resetDocument).
+  documentVersion: number;
 };
 
 const editorStateStore = create(subscribeWithSelector<TValue>(() => ({
@@ -43,6 +46,7 @@ const editorStateStore = create(subscribeWithSelector<TValue>(() => ({
   inspectorDrawerWidth: INSPECTOR_DEFAULT_WIDTH,
   inspectorDrawerResizing: false,
   samplesDrawerOpen: true,
+  documentVersion: 0,
 })));
 
 export function useDocument() {
@@ -124,9 +128,14 @@ export function setSidebarTab(selectedSidebarTab: TValue['selectedSidebarTab']) 
   return editorStateStore.setState({ selectedSidebarTab });
 }
 
+export function useDocumentVersion() {
+  return editorStateStore((s) => s.documentVersion);
+}
+
 export function resetDocument(document: TValue['document']) {
   return editorStateStore.setState({
     document,
+    documentVersion: editorStateStore.getState().documentVersion + 1,
     selectedSidebarTab: 'styles',
     selectedBlockId: null,
   });
