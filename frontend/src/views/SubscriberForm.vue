@@ -148,7 +148,17 @@
         <b-field :message="$t('subscribers.attribsHelp') + ' ' + egAttribs" class="mt-6">
           <div>
             <h5>{{ $t('globals.terms.attribs') }}</h5>
-            <b-input v-model="form.strAttribs" name="attribs" type="textarea" />
+            <b-tabs v-model="attribsTab" type="is-toggle" size="is-small" :animated="false" class="attribs-tabs">
+              <b-tab-item label="Interactive" value="interactive">
+                <attribs-editor v-if="parsedAttribs" :value="parsedAttribs" @change="onAttribChange" />
+                <p v-else class="has-text-danger is-size-7">
+                  {{ $t('subscribers.invalidJSON') }}. Fix it in the JSON tab to edit it here.
+                </p>
+              </b-tab-item>
+              <b-tab-item label="JSON" value="json">
+                <b-input v-model="form.strAttribs" name="attribs" type="textarea" />
+              </b-tab-item>
+            </b-tabs>
             <a href="https://listmonk.app/docs/concepts" target="_blank" rel="noopener noreferrer" class="is-size-7">
               {{ $t('globals.buttons.learnMore') }} <b-icon icon="link-variant" size="is-small" />
             </a>
@@ -174,12 +184,14 @@ import { mapState } from 'vuex';
 import ListSelector from '../components/ListSelector.vue';
 import CopyText from '../components/CopyText.vue';
 import SubscriberActivity from '../components/SubscriberActivity.vue';
+import AttribsEditor from '../components/AttribsEditor.vue';
 
 export default Vue.extend({
   components: {
     ListSelector,
     CopyText,
     SubscriberActivity,
+    AttribsEditor,
   },
 
   props: {
@@ -203,6 +215,7 @@ export default Vue.extend({
       isBounceVisible: false,
       bounces: [],
       visibleMeta: {},
+      attribsTab: 'interactive',
 
       egAttribs: '{"job": "developer", "location": "Mars", "has_rocket": true}',
     };
@@ -309,6 +322,16 @@ export default Vue.extend({
       });
     },
 
+    // The JSON text stays the source of truth: an interactive edit sets the value at `path` in a fresh parse of it and
+    // writes it back as (re-formatted) JSON.
+    onAttribChange(path, value) {
+      const attribs = JSON.parse(this.form.strAttribs);
+      let node = attribs;
+      path.slice(0, -1).forEach((k) => { node = node[k]; });
+      node[path[path.length - 1]] = value;
+      this.form.strAttribs = JSON.stringify(attribs, null, 4);
+    },
+
     validateAttribs(str) {
       // Parse and validate attributes JSON.
       let attribs = {};
@@ -334,6 +357,23 @@ export default Vue.extend({
 
   computed: {
     ...mapState(['lists', 'loading']),
+
+    // null when the JSON tab's text isn't a valid JSON object, so the interactive tab can say so
+    parsedAttribs() {
+      const str = (this.form.strAttribs || '').trim();
+      if (!str) {
+        return {};
+      }
+      try {
+        const v = JSON.parse(str);
+        if (v === null) {
+          return {};
+        }
+        return typeof v === 'object' && !Array.isArray(v) ? v : null;
+      } catch (e) {
+        return null;
+      }
+    },
 
     hasOptinList() {
       return this.form.lists.some((l) => l.optin === 'double');
