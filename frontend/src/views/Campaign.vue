@@ -113,6 +113,15 @@
                   </div>
                 </div>
 
+                <b-field v-if="isNew && form.content.contentType === 'visual'" :label="$tc('globals.terms.template')"
+                  label-position="on-border">
+                  <b-select v-model="form.visualTemplateId" name="visual_template" expanded
+                    data-cy="new-visual-template">
+                    <option :value="null">{{ $t('globals.terms.none') }}</option>
+                    <option v-for="t in visualTemplates" :value="t.id" :key="t.id">{{ t.name }}</option>
+                  </b-select>
+                </b-field>
+
                 <b-field :label="$t('globals.terms.tags')" label-position="on-border">
                   <b-taginput v-model="form.tags" name="tags" :disabled="!canEdit" ellipsis icon="tag-outline"
                     :placeholder="$t('globals.terms.tags')" />
@@ -333,6 +342,9 @@ import Editor from '../components/Editor.vue';
 import ListSelector from '../components/ListSelector.vue';
 import Media from './Media.vue';
 
+// localStorage pref key for the values last used to create a campaign.
+const LAST_USED_PREF = 'campaign.lastUsed';
+
 export default Vue.extend({
   components: {
     ListSelector,
@@ -386,6 +398,9 @@ export default Vue.extend({
         },
         altbody: null,
         media: [],
+
+        // Visual template to import the body from when creating a visual campaign.
+        visualTemplateId: null,
 
         // Parsed Date() version of send_at from the API.
         sendAtDate: null,
@@ -512,6 +527,40 @@ export default Vue.extend({
       }
     },
 
+    // Prefill a new campaign with the values used to create the previous one.
+    applyLastUsed() {
+      const p = this.$utils.getPref(LAST_USED_PREF);
+      if (!p) {
+        return;
+      }
+
+      if (p.fromEmail) {
+        this.form.fromEmail = p.fromEmail;
+      }
+
+      // Lists passed in the URL (?list_id=) take precedence.
+      if (this.selListIDs.length === 0 && Array.isArray(p.listIds)) {
+        this.selListIDs = p.listIds;
+      }
+
+      // Skip messengers that are no longer enabled.
+      if (p.messenger && (p.messenger === 'email' || this.serverConfig.messengers.includes(p.messenger))) {
+        this.form.messenger = p.messenger;
+      }
+
+      if (p.contentType && this.contentTypes[p.contentType]) {
+        this.form.content.contentType = p.contentType;
+      }
+
+      if (Array.isArray(p.tags)) {
+        this.form.tags = [...p.tags];
+      }
+
+      if (p.contentType === 'visual' && p.visualTemplateId) {
+        this.form.visualTemplateId = p.visualTemplateId;
+      }
+    },
+
     getCampaign(id) {
       return this.$api.getCampaign(id).then((data) => {
         this.data = data;
@@ -583,7 +632,23 @@ export default Vue.extend({
         media: this.form.media.map((m) => m.id),
       };
 
+      // For visual campaigns, the backend imports the chosen visual template's body.
+      const isVisual = this.form.content.contentType === 'visual';
+      if (isVisual && this.form.visualTemplateId) {
+        data.template_id = this.form.visualTemplateId;
+      }
+
       this.$api.createCampaign(data).then((d) => {
+        // Remember these choices to prefill the next new campaign.
+        this.$utils.setPref(LAST_USED_PREF, {
+          fromEmail: this.form.fromEmail,
+          listIds: this.form.lists.map((l) => l.id),
+          messenger: this.form.messenger,
+          contentType: this.form.content.contentType,
+          tags: this.form.tags,
+          visualTemplateId: isVisual ? this.form.visualTemplateId : null,
+        });
+
         this.$router.push({ name: 'campaign', hash: '#content', params: { id: d.id } });
       });
       return false;
@@ -732,6 +797,10 @@ export default Vue.extend({
       return ['email', ...this.serverConfig.messengers.filter((m) => m.startsWith('email-'))];
     },
 
+    visualTemplates() {
+      return (this.templates || []).filter((t) => t.type === 'campaign_visual');
+    },
+
     otherMessengers() {
       return this.serverConfig.messengers.filter((m) => m !== 'email' && !m.startsWith('email-'));
     },
@@ -748,6 +817,14 @@ export default Vue.extend({
   watch: {
     selectedLists() {
       this.form.lists = this.selectedLists;
+    },
+
+    // Drop a remembered visual template that no longer exists.
+    visualTemplates(tpls) {
+      if (this.form.visualTemplateId && tpls.length > 0
+        && !tpls.some((t) => t.id === this.form.visualTemplateId)) {
+        this.form.visualTemplateId = null;
+      }
     },
 
     // eslint-disable-next-line func-names
@@ -813,6 +890,7 @@ export default Vue.extend({
       });
     } else {
       this.form.messenger = 'email';
+      this.applyLastUsed();
     }
 
     this.$nextTick(() => {
