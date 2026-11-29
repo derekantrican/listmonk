@@ -16,6 +16,7 @@ import {
   Stack,
   IconButton,
   Tooltip,
+  Typography,
 } from '@mui/material';
 
 import { TEditorConfiguration } from '../../documents/editor/core';
@@ -33,8 +34,21 @@ const IMAGE_SIZES = [
 ] as const;
 type ImageSize = (typeof IMAGE_SIZES)[number]['value'];
 
-type PrintOptions = { hideFooter: boolean; imageSize: ImageSize };
-const DEFAULT_OPTIONS: PrintOptions = { hideFooter: true, imageSize: 'half' };
+// Used as the `@page` margin, which browsers apply when their own Margins setting is "Default".
+const MARGINS = [
+  { value: 'none', label: 'None', css: '0' },
+  { value: 'narrow', label: 'Narrow (0.25 in)', css: '0.25in' },
+  { value: 'normal', label: 'Normal (0.5 in)', css: '0.5in' },
+  { value: 'wide', label: 'Wide (1 in)', css: '1in' },
+] as const;
+type Margin = (typeof MARGINS)[number]['value'];
+
+// Applied with CSS `zoom`; it multiplies with the browser's own Scale setting.
+const SCALES = [100, 90, 80, 70, 60] as const;
+type Scale = (typeof SCALES)[number];
+
+type PrintOptions = { hideFooter: boolean; imageSize: ImageSize; margin: Margin; scale: Scale };
+const DEFAULT_OPTIONS: PrintOptions = { hideFooter: true, imageSize: 'half', margin: 'none', scale: 100 };
 
 // Template tags that only mean something in a sent email (unsubscribe/view-in-browser links,
 // tracking pixel, i18n strings). Blocks containing them are the email footer.
@@ -47,6 +61,8 @@ function loadOptions(): PrintOptions {
     return {
       hideFooter: typeof saved.hideFooter === 'boolean' ? saved.hideFooter : DEFAULT_OPTIONS.hideFooter,
       imageSize: IMAGE_SIZES.some((s) => s.value === saved.imageSize) ? saved.imageSize : DEFAULT_OPTIONS.imageSize,
+      margin: MARGINS.some((m) => m.value === saved.margin) ? saved.margin : DEFAULT_OPTIONS.margin,
+      scale: SCALES.includes(saved.scale) ? saved.scale : DEFAULT_OPTIONS.scale,
     };
   } catch {
     return DEFAULT_OPTIONS;
@@ -79,8 +95,10 @@ function withoutFooter(document: TEditorConfiguration): TEditorConfiguration {
   return pruneChildren(kept, removed) as TEditorConfiguration;
 }
 
-function printStyles(imageVh: number): string {
-  return `<style>@media print {
+function printStyles(imageVh: number, margin: string, scale: number): string {
+  return `<style>@page { margin: ${margin}; }
+@media print {
+  html { zoom: ${scale / 100}; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   img { max-width: 100% !important; max-height: ${imageVh}vh !important; width: auto !important; height: auto !important; object-fit: contain; }
 }</style>`;
@@ -105,7 +123,8 @@ export function buildPrintHtml(document: TEditorConfiguration, options: PrintOpt
     html = html.replace(TEMPLATE_TAG, '');
   }
   const vh = IMAGE_SIZES.find((s) => s.value === options.imageSize)?.vh ?? 95;
-  return html.replace(/<\/head>/i, `${printStyles(vh)}</head>`);
+  const margin = MARGINS.find((m) => m.value === options.margin)?.css ?? '0';
+  return html.replace(/<\/head>/i, `${printStyles(vh, margin, options.scale)}</head>`);
 }
 
 async function printHtml(html: string) {
@@ -181,6 +200,39 @@ export default function PrintHtml() {
                 ))}
               </Select>
             </FormControl>
+            <FormControl fullWidth size="small">
+              <InputLabel id="print-margin">Margins</InputLabel>
+              <Select
+                labelId="print-margin"
+                label="Margins"
+                value={options.margin}
+                onChange={(e) => setOptions({ ...options, margin: e.target.value as Margin })}
+              >
+                {MARGINS.map((m) => (
+                  <MenuItem key={m.value} value={m.value}>
+                    {m.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl fullWidth size="small">
+              <InputLabel id="print-scale">Scale</InputLabel>
+              <Select
+                labelId="print-scale"
+                label="Scale"
+                value={options.scale}
+                onChange={(e) => setOptions({ ...options, scale: Number(e.target.value) as Scale })}
+              >
+                {SCALES.map((s) => (
+                  <MenuItem key={s} value={s}>
+                    {s}%
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <Typography variant="caption" color="text.secondary">
+              Leave the browser's own Margins on "Default" and Scale at 100% so these settings apply.
+            </Typography>
           </Stack>
         </DialogContent>
         <DialogActions>
