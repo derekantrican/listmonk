@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -10,6 +13,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +32,11 @@ import (
 const (
 	passwordResetTTL = 30 * time.Minute
 	twofaTokenTTL    = 5 * time.Minute
+
+	// How long a "remember this device" 2FA cookie stays valid.
+	twofaTrustTTL = 30 * 24 * time.Hour
+	// Prefix of the per-user trusted-device cookie name.
+	twofaTrustCookie = "lm_2fa_trust_"
 
 	// Length of reset and 2FA auth tokens.
 	tmpAuthTokenLen = 64
@@ -474,8 +483,9 @@ func (a *App) doLogin(c echo.Context) error {
 		return err
 	}
 
-	// If TOTP is enabled for the user, create a temp token and redirect to the 2FA page.
-	if user.TwofaType == models.TwofaTypeTOTP {
+	// If TOTP is enabled for the user, create a temp token and redirect to the 2FA page,
+	// unless this browser was previously marked as trusted for the user.
+	if user.TwofaType == models.TwofaTypeTOTP && !a.isTwofaTrusted(c, user) {
 		// Generate a random token.
 		token, err := generateRandomString(tmpAuthTokenLen)
 		if err != nil {
@@ -742,6 +752,11 @@ func (a *App) doTwofaVerify(c echo.Context, token string, userID int, next strin
 	// Invalidate the token.
 	tmptokens.Delete(token)
 
+	// Remember this device so subsequent logins skip the 2FA prompt.
+	if c.FormValue("remember") != "" {
+		a.setTwofaTrust(c, user)
+	}
+
 	// Set the session.
 	if err := a.auth.SaveSession(user, "", c); err != nil {
 		return err
@@ -791,4 +806,54 @@ func (a *App) GenerateTOTPQR(c echo.Context) error {
 		Secret: key.Secret(),
 		QR:     base64.StdEncoding.EncodeToString(buf.Bytes()),
 	}})
+}
+
+// twofaTrustSig returns the HMAC signature for a trusted-device cookie. It's keyed
+// on the user's TOTP secret, so disabling/re-enabling 2FA revokes all trusted devices.
+func twofaTrustSig(user auth.User, exp int64) string {
+	m := hmac.New(sha256.New, []byte("listmonk-2fa-trust:"+user.TwofaKey.String))
+	fmt.Fprintf(m, "%d.%d", user.ID, exp)
+	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// setTwofaTrust sets a signed cookie that lets this browser skip 2FA for the user.
+func (a *App) setTwofaTrust(c echo.Context, user auth.User) {
+	if !user.TwofaKey.Valid || user.TwofaKey.String == "" {
+		return
+	}
+
+	exp := time.Now().Add(twofaTrustTTL)
+	c.SetCookie(&http.Cookie{
+		Name:     twofaTrustCookie + strconv.Itoa(user.ID),
+		Value:    fmt.Sprintf("%d.%s", exp.Unix(), twofaTrustSig(user, exp.Unix())),
+		Path:     uriAdmin,
+		Expires:  exp,
+		MaxAge:   int(twofaTrustTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   c.Scheme() == "https",
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// isTwofaTrusted checks whether the request carries a valid trusted-device cookie for the user.
+func (a *App) isTwofaTrusted(c echo.Context, user auth.User) bool {
+	if !user.TwofaKey.Valid || user.TwofaKey.String == "" {
+		return false
+	}
+
+	ck, err := c.Cookie(twofaTrustCookie + strconv.Itoa(user.ID))
+	if err != nil || ck.Value == "" {
+		return false
+	}
+
+	expStr, sig, ok := strings.Cut(ck.Value, ".")
+	if !ok {
+		return false
+	}
+	exp, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil || time.Now().Unix() > exp {
+		return false
+	}
+
+	return subtle.ConstantTimeCompare([]byte(sig), []byte(twofaTrustSig(user, exp))) == 1
 }
