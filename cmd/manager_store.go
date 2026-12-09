@@ -68,6 +68,13 @@ func (s *store) NextSubscribers(campID, limit int) ([]models.Subscriber, error) 
 	return out, err
 }
 
+// HasPendingCampaigns reports whether any campaign is running or scheduled.
+func (s *store) HasPendingCampaigns() (bool, error) {
+	var has bool
+	err := s.queries.HasPendingCampaigns.Get(&has)
+	return has, err
+}
+
 // GetCampaign fetches a campaign from the database.
 func (s *store) GetCampaign(campID int) (*models.Campaign, error) {
 	var out = &models.Campaign{}

@@ -135,6 +135,9 @@ func init() {
 		lo.Fatalf("error loading config from env: %v", err)
 	}
 
+	// Turn on idle gating, if configured, before the DB pool is created.
+	initIdle()
+
 	// Connect to the database.
 	db = initDB()
 

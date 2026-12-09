@@ -356,14 +356,12 @@ func initDB() *sqlx.DB {
 		parts = append(parts, c.Params)
 	}
 
-	db, err := sqlx.Connect("postgres", strings.Join(parts, " "))
-	if err != nil {
-		lo.Fatalf("error connecting to DB: %v", err)
-	}
+	db := connectDB(strings.Join(parts, " "))
 
 	db.SetMaxOpenConns(c.MaxOpen)
 	db.SetMaxIdleConns(c.MaxIdle)
 	db.SetConnMaxLifetime(c.MaxLifetime)
+	applyIdleDBSettings(db)
 
 	return db.Unsafe()
 }
@@ -930,6 +928,9 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 			return next(c)
 		}
 	})
+
+	// Every request counts as activity for idle gating.
+	srv.Use(idleMiddleware)
 
 	tpl, err := stuffbin.ParseTemplatesGlob(initTplFuncs(i, urlCfg), fs, "/public/templates/*.html")
 	if err != nil {

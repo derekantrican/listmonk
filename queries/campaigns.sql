@@ -171,6 +171,10 @@ SELECT EXISTS (
     SELECT TRUE FROM campaign_lists WHERE campaign_id = $1 AND list_id = ANY($2::INT[])
 );
 
+-- name: has-pending-campaigns
+-- Returns TRUE if any campaign is running or scheduled, i.e. the campaign scanner has (or will have) work to do.
+SELECT EXISTS (SELECT 1 FROM campaigns WHERE status IN ('running', 'scheduled'));
+
 -- name: next-campaigns
 -- Retreives campaigns that are running (or scheduled and the time's up) and need
 -- to be processed. It updates the to_send count and max_subscriber_id of the campaign,
