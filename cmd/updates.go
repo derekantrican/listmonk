@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/knadh/listmonk/internal/idle"
 	"golang.org/x/mod/semver"
 )
 
@@ -89,6 +90,8 @@ func (a *App) checkUpdates(curVersion string, interval time.Duration) {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		fnCheck()
+		if idle.Active() {
+			fnCheck()
+		}
 	}
 }

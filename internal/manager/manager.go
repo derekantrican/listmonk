@@ -19,6 +19,7 @@ import (
 
 	"github.com/Masterminds/sprig/v3"
 	"github.com/knadh/listmonk/internal/i18n"
+	"github.com/knadh/listmonk/internal/idle"
 	"github.com/knadh/listmonk/internal/notifs"
 	"github.com/knadh/listmonk/models"
 	"golang.org/x/text/cases"
@@ -48,6 +49,7 @@ const (
 // that provides subscriber and campaign records.
 type Store interface {
 	NextCampaigns(currentIDs []int64, sentCounts []int64) ([]*models.Campaign, error)
+	HasPendingCampaigns() (bool, error)
 	NextSubscribers(campID, limit int) ([]models.Subscriber, error)
 	GetCampaign(campID int) (*models.Campaign, error)
 	GetAttachment(mediaID int) (models.Attachment, error)
@@ -88,6 +90,11 @@ type Manager struct {
 	// Campaigns that are currently running.
 	pipes    map[int]*pipe
 	pipesMut sync.RWMutex
+
+	// Idle-gating state, used only by scanCampaigns: whether the DB has been checked for
+	// pending campaigns since the app went idle, and what that check found.
+	idleChecked bool
+	idlePending bool
 
 	tpls    map[int]*models.Template
 	tplsMut sync.RWMutex
@@ -460,6 +467,10 @@ func (m *Manager) scanCampaigns(tick time.Duration) {
 
 	// Periodically scan the data source for campaigns to process.
 	for range t.C {
+		if !m.shouldScan() {
+			continue
+		}
+
 		ids, counts := m.getCurrentCampaigns()
 		campaigns, err := m.store.NextCampaigns(ids, counts)
 		if err != nil {
@@ -490,6 +501,39 @@ func (m *Manager) scanCampaigns(tick time.Duration) {
 			}
 		}
 	}
+}
+
+// shouldScan reports whether scanCampaigns should query the data source on this tick. With idle
+// gating on, scanning stops once the app is idle, unless a campaign is running or scheduled: a
+// scheduled campaign (including one deferred to the next day by the send quota) must still be
+// picked up when its send_at arrives, so the app stays awake until then. Campaigns only change
+// state through requests (which count as activity) or through the manager itself, so after
+// going idle the DB is checked once, and again on each tick only while something is pending.
+func (m *Manager) shouldScan() bool {
+	if idle.Active() {
+		m.idleChecked = false
+		return true
+	}
+	if m.HasRunningCampaigns() {
+		return true
+	}
+	if !m.idleChecked || m.idlePending {
+		pending, err := m.store.HasPendingCampaigns()
+		if err != nil {
+			m.log.Printf("error checking for pending campaigns: %v", err)
+			return true
+		}
+		if !m.idleChecked {
+			if pending {
+				m.log.Printf("idle: a campaign is running or scheduled, staying awake")
+			} else {
+				m.log.Printf("idle: no activity for %s and no pending campaigns, campaign scanner paused", idle.Timeout())
+			}
+		}
+		m.idleChecked = true
+		m.idlePending = pending
+	}
+	return m.idlePending
 }
 
 // worker is a blocking function that perpetually listents to events (message) on different
