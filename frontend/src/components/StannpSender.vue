@@ -138,6 +138,13 @@
       <p class="is-size-7 mb-3">
         {{ summary }} Letters also appear in your Stannp dashboard.
       </p>
+      <p v-if="cost" class="mb-3">
+        <strong>{{ cost.label }}: {{ cost.total }}</strong>
+        <span class="is-size-7 has-text-grey">
+          ({{ cost.priced }} letter(s) priced by Stannp<template v-if="cost.projected">, about {{ cost.average }}
+            each for the {{ cost.remaining }} still to go</template>)
+        </span>
+      </p>
 
       <b-table :data="job.results" narrowed :paginated="job.results.length > 20" per-page="20">
         <b-table-column v-slot="props" field="name" label="Recipient">
@@ -319,6 +326,34 @@ export default Vue.extend({
         }
       });
       return `${parts.join(', ')}${this.job && this.job.status === 'cancelled' ? ' (stopped)' : ''}.`;
+    },
+
+    // Stannp prices every letter it creates, test letters included, so a test run doubles as a
+    // quote. Costs are in the Stannp account's currency.
+    cost() {
+      if (!this.job) {
+        return null;
+      }
+      const priced = this.job.results.filter((r) => r.letter && parseFloat(r.letter.cost) > 0);
+      if (!priced.length) {
+        return null;
+      }
+      const sum = priced.reduce((t, r) => t + parseFloat(r.letter.cost), 0);
+      const average = sum / priced.length;
+      // While a send runs, project the letters still waiting from the average so far.
+      const remaining = this.job.results.filter((r) => r.status === 'pending').length;
+      let label = this.job.test ? 'Estimated cost to send for real' : 'Cost';
+      if (remaining && !this.job.test) {
+        label = 'Projected cost';
+      }
+      return {
+        label,
+        total: (sum + average * remaining).toFixed(2),
+        average: average.toFixed(2),
+        priced: priced.length,
+        remaining,
+        projected: remaining > 0,
+      };
     },
 
     done() {
