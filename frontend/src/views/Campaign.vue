@@ -240,11 +240,10 @@
         </section>
       </b-tab-item><!-- attribs -->
 
+      <!-- A plain label, not a #header slot: Buefy 0.9 reads the slot non-reactively, so a header slot
+        stays blank until something else re-renders the tabs. The stamp icon is drawn by .tab-stamp in CSS. -->
       <b-tab-item v-if="serverConfig.stannp && serverConfig.stannp.enabled" label="Stannp" value="stannp"
-        :disabled="isNew">
-        <template #header>
-          <stamp-icon /> <span>Stannp</span>
-        </template>
+        header-class="tab-stamp" :disabled="isNew">
         <stannp-sender v-if="activeTab === 'stannp' && data.id" :campaign-id="data.id" />
       </b-tab-item><!-- stannp -->
 
@@ -348,7 +347,6 @@ import CampaignPreview from '../components/CampaignPreview.vue';
 import CopyText from '../components/CopyText.vue';
 import Editor from '../components/Editor.vue';
 import ListSelector from '../components/ListSelector.vue';
-import StampIcon from '../components/StampIcon.vue';
 import StannpSender from '../components/StannpSender.vue';
 import Media from './Media.vue';
 
@@ -362,7 +360,6 @@ export default Vue.extend({
     Media,
     CopyText,
     CampaignPreview,
-    StampIcon,
     StannpSender,
   },
 
