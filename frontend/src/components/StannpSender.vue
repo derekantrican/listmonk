@@ -97,6 +97,18 @@
           </b-select>
         </b-field>
       </div>
+      <div class="column is-3">
+        <b-field label="Mailing class">
+          <b-select v-model="mailingClass" expanded :disabled="isRunning">
+            <option value="first_class">
+              First Class
+            </option>
+            <option value="standard">
+              Account default (cheaper)
+            </option>
+          </b-select>
+        </b-field>
+      </div>
       <div class="column" v-if="!settingsTestMode">
         <b-field label="Test run" message="Render free sample PDFs instead of posting real letters.">
           <b-switch v-model="test" type="is-warning" :disabled="isRunning" />
@@ -130,6 +142,9 @@
           <template v-if="job.test">
             &middot; test run
           </template>
+          &middot; {{ job.firstClass ? 'First Class' : 'default class' }}
+          &middot; {{ job.duplex ? 'double-sided' : 'single-sided' }}
+          &middot; {{ job.size || 'default size' }}
         </span>
       </h5>
       <b-progress v-if="isRunning" :value="done" :max="job.results.length" show-value type="is-primary">
@@ -197,6 +212,7 @@ export default Vue.extend({
       file: null,
       duplex: true,
       size: '',
+      mailingClass: 'first_class',
       test: true,
       starting: false,
       job: null,
@@ -257,6 +273,7 @@ export default Vue.extend({
       fd.append('test', this.isTest ? 'true' : 'false');
       fd.append('duplex', this.duplex ? 'true' : 'false');
       fd.append('size', this.size);
+      fd.append('mailing_class', this.mailingClass);
 
       this.starting = true;
       this.$api.startStannpJob(this.campaignId, fd).then((data) => {

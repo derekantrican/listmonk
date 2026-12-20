@@ -114,6 +114,9 @@ type LetterOpts struct {
 	Size string
 	// Tags is a comma-separated list of reporting tags.
 	Tags string
+	// FirstClass posts the letter First Class (the FIRST_CLASS addon). Without it the letter
+	// goes at the account's default, cheaper postage class.
+	FirstClass bool
 }
 
 // Letter is the subset of Stannp's letter response that's useful to show.
@@ -294,6 +297,9 @@ func letterForm(pdf []byte, fileName string, r Recipient, opts LetterOpts) ([]by
 		{"recipient[country]", r.Country},
 		{"size", opts.Size},
 		{"tags", opts.Tags},
+	}
+	if opts.FirstClass {
+		fields = append(fields, [2]string{"addons", "FIRST_CLASS"})
 	}
 
 	h := sha256.New()

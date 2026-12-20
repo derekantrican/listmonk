@@ -53,6 +53,9 @@ type stannpJob struct {
 	CampaignID int            `json:"campaign_id"`
 	Status     string         `json:"status"` // running | finished | cancelled
 	Test       bool           `json:"test"`
+	Duplex     bool           `json:"duplex"`
+	Size       string         `json:"size"`
+	FirstClass bool           `json:"first_class"`
 	FileName   string         `json:"file_name"`
 	StartedAt  time.Time      `json:"started_at"`
 	FinishedAt *time.Time     `json:"finished_at"`
@@ -171,6 +174,8 @@ func (a *App) StartStannpJob(c echo.Context) error {
 		Size:   size,
 		Tags:   fmt.Sprintf("listmonk,campaign-%d", id),
 	}
+	// First Class unless the request asks for the account's default class.
+	opts.FirstClass = c.FormValue("mailing_class") != "standard"
 
 	recips, err := a.getStannpRecipients(id)
 	if err != nil {
@@ -185,6 +190,9 @@ func (a *App) StartStannpJob(c echo.Context) error {
 		CampaignID: id,
 		Status:     "running",
 		Test:       isTest,
+		Duplex:     opts.Duplex,
+		Size:       opts.Size,
+		FirstClass: opts.FirstClass,
 		FileName:   fh.Filename,
 		StartedAt:  time.Now(),
 		Results:    make([]stannpResult, len(recips)),
