@@ -139,7 +139,7 @@
         {{ summary }} Letters also appear in your Stannp dashboard.
       </p>
       <p v-if="cost" class="mb-3">
-        <strong>{{ cost.label }}: {{ cost.total }}</strong>
+        <strong>{{ cost.label }}: ${{ cost.total }}</strong>
         <span class="is-size-7 has-text-grey">
           ({{ cost.priced }} letter(s) priced by Stannp<template v-if="cost.projected">, about {{ cost.average }}
             each for the {{ cost.remaining }} still to go</template>)
