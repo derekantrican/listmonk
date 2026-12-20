@@ -36,6 +36,11 @@ type serverConfig struct {
 	NeedsRestart  bool            `json:"needs_restart"`
 	HasLegacyUser bool            `json:"has_legacy_user"`
 	Version       string          `json:"version"`
+	Stannp        struct {
+		Enabled   bool `json:"enabled"`
+		TestMode  bool `json:"test_mode"`
+		RateLimit int  `json:"rate_limit"`
+	} `json:"stannp"`
 }
 
 // GetServerConfig returns general server config.
@@ -55,6 +60,9 @@ func (a *App) GetServerConfig(c echo.Context) error {
 		},
 	}
 	out.PublicSubscription.Enabled = a.cfg.EnablePublicSubPage
+	out.Stannp.Enabled = a.cfg.StannpEnabled
+	out.Stannp.TestMode = a.cfg.StannpTestMode
+	out.Stannp.RateLimit = a.cfg.StannpRateLimit
 	for _, d := range a.cfg.Security.TrustedURLs {
 		if d == "*" {
 			continue

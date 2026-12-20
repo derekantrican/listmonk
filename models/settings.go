@@ -141,6 +141,17 @@ type Settings struct {
 		Enabled bool   `json:"enabled"`
 		Key     string `json:"key"`
 	} `json:"bounce.lettermint"`
+	// Stannp (physical mail via https://www.stannp.com). Region picks the API host: "us" (api-us1)
+	// or "eu" (api-eu1). TestMode makes every letter a free sample PDF that's never printed or
+	// posted. RateLimit is the account's requests per minute (10 on the free plan).
+	Stannp struct {
+		Enabled   bool   `json:"enabled"`
+		APIKey    string `json:"api_key"`
+		Region    string `json:"region"`
+		TestMode  bool   `json:"test_mode"`
+		RateLimit int    `json:"rate_limit"`
+	} `json:"stannp"`
+
 	BounceBoxes []struct {
 		UUID          string `json:"uuid"`
 		Enabled       bool   `json:"enabled"`

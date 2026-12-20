@@ -210,6 +210,9 @@ export const createSubscriber = (data) => http.post(
   { loading: models.subscribers },
 );
 
+// Looks up a US address in the Census geocoder: { matched, matchedAddress, suggestion }.
+export const checkSubscriberAddress = (address) => http.post('/api/subscribers/address/check', address);
+
 export const updateSubscriber = (data) => http.put(
   `/api/subscribers/${data.id}`,
   data,
@@ -327,6 +330,16 @@ export const convertCampaignContent = async (data) => http.post(
   data,
   { loading: models.campaigns },
 );
+
+// Stannp (physical mail).
+export const getStannpRecipients = async (id) => http.get(`/api/campaigns/${id}/stannp/recipients`);
+
+export const getStannpJob = async (id) => http.get(`/api/campaigns/${id}/stannp/job`);
+
+// data is a FormData with `file` (PDF), `test`, `duplex` and `size`.
+export const startStannpJob = async (id, data) => http.post(`/api/campaigns/${id}/stannp/job`, data);
+
+export const cancelStannpJob = async (id) => http.delete(`/api/campaigns/${id}/stannp/job`);
 
 export const testCampaign = async (data) => http.post(
   `/api/campaigns/${data.id}/test`,

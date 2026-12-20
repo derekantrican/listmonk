@@ -240,6 +240,14 @@
         </section>
       </b-tab-item><!-- attribs -->
 
+      <b-tab-item v-if="serverConfig.stannp && serverConfig.stannp.enabled" label="Stannp" value="stannp"
+        :disabled="isNew">
+        <template #header>
+          <stamp-icon /> <span>Stannp</span>
+        </template>
+        <stannp-sender v-if="activeTab === 'stannp' && data.id" :campaign-id="data.id" />
+      </b-tab-item><!-- stannp -->
+
       <b-tab-item :label="$t('campaigns.archive')" icon="newspaper-variant-outline" value="archive" :disabled="isNew">
         <section class="wrap">
           <div class="columns">
@@ -340,6 +348,8 @@ import CampaignPreview from '../components/CampaignPreview.vue';
 import CopyText from '../components/CopyText.vue';
 import Editor from '../components/Editor.vue';
 import ListSelector from '../components/ListSelector.vue';
+import StampIcon from '../components/StampIcon.vue';
+import StannpSender from '../components/StannpSender.vue';
 import Media from './Media.vue';
 
 // localStorage pref key for the values last used to create a campaign.
@@ -352,6 +362,8 @@ export default Vue.extend({
     Media,
     CopyText,
     CampaignPreview,
+    StampIcon,
+    StannpSender,
   },
 
   data() {

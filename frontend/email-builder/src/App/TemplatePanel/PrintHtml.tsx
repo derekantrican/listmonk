@@ -15,6 +15,7 @@ import {
   Select,
   Stack,
   IconButton,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -36,10 +37,10 @@ type ImageSize = (typeof IMAGE_SIZES)[number]['value'];
 
 // Used as the `@page` margin, which browsers apply when their own Margins setting is "Default".
 const MARGINS = [
-  { value: 'none', label: 'None', css: '0' },
-  { value: 'narrow', label: 'Narrow (0.25 in)', css: '0.25in' },
-  { value: 'normal', label: 'Normal (0.5 in)', css: '0.5in' },
-  { value: 'wide', label: 'Wide (1 in)', css: '1in' },
+  { value: 'none', label: 'None', inches: 0 },
+  { value: 'narrow', label: 'Narrow (0.25 in)', inches: 0.25 },
+  { value: 'normal', label: 'Normal (0.5 in)', inches: 0.5 },
+  { value: 'wide', label: 'Wide (1 in)', inches: 1 },
 ] as const;
 type Margin = (typeof MARGINS)[number]['value'];
 
@@ -47,8 +48,23 @@ type Margin = (typeof MARGINS)[number]['value'];
 const SCALES = [100, 90, 80, 70, 60] as const;
 type Scale = (typeof SCALES)[number];
 
-type PrintOptions = { hideFooter: boolean; imageSize: ImageSize; margin: Margin; scale: Scale };
-const DEFAULT_OPTIONS: PrintOptions = { hideFooter: true, imageSize: 'half', margin: 'none', scale: 100 };
+// Blank space at the top of the first page, in inches from the paper's top edge, so a mail
+// service can print the recipient's address there. Stannp prints it (on a white "clear zone")
+// over the top-left of page one, in line with a window envelope. Its exact size isn't documented,
+// so the preset is a starting point to check against a test render.
+const MAX_ADDRESS_SPACE = 6;
+const SUGGESTED_ADDRESS_SPACE = 3.5;
+
+type PrintOptions = { hideFooter: boolean; imageSize: ImageSize; margin: Margin; scale: Scale; addressSpace: number };
+const DEFAULT_OPTIONS: PrintOptions = { hideFooter: true, imageSize: 'half', margin: 'none', scale: 100, addressSpace: 0 };
+
+function clampAddressSpace(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) {
+    return 0;
+  }
+  return Math.min(n, MAX_ADDRESS_SPACE);
+}
 
 // Template tags that only mean something in a sent email (unsubscribe/view-in-browser links,
 // tracking pixel, i18n strings). Blocks containing them are the email footer.
@@ -63,6 +79,7 @@ function loadOptions(): PrintOptions {
       imageSize: IMAGE_SIZES.some((s) => s.value === saved.imageSize) ? saved.imageSize : DEFAULT_OPTIONS.imageSize,
       margin: MARGINS.some((m) => m.value === saved.margin) ? saved.margin : DEFAULT_OPTIONS.margin,
       scale: SCALES.includes(saved.scale) ? saved.scale : DEFAULT_OPTIONS.scale,
+      addressSpace: clampAddressSpace(saved.addressSpace),
     };
   } catch {
     return DEFAULT_OPTIONS;
@@ -123,8 +140,18 @@ export function buildPrintHtml(document: TEditorConfiguration, options: PrintOpt
     html = html.replace(TEMPLATE_TAG, '');
   }
   const vh = IMAGE_SIZES.find((s) => s.value === options.imageSize)?.vh ?? 95;
-  const margin = MARGINS.find((m) => m.value === options.margin)?.css ?? '0';
-  return html.replace(/<\/head>/i, `${printStyles(vh, margin, options.scale)}</head>`);
+  const marginIn = MARGINS.find((m) => m.value === options.margin)?.inches ?? 0;
+  html = html.replace(/<\/head>/i, `${printStyles(vh, `${marginIn}in`, options.scale)}</head>`);
+
+  // The page margin already leaves part of the space. The rest is a white spacer at the start
+  // of the body: it only pushes down the first page. It sits inside the zoomed <html>, so its
+  // height is divided by the zoom to come out at the real size on paper.
+  const spacerIn = Math.max(0, clampAddressSpace(options.addressSpace) - marginIn) / (options.scale / 100);
+  if (spacerIn > 0) {
+    const spacer = `<div aria-hidden="true" style="display:block;height:${spacerIn.toFixed(3)}in;margin:0;padding:0;background:#fff;"></div>`;
+    html = /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (m) => `${m}${spacer}`) : `${spacer}${html}`;
+  }
+  return html;
 }
 
 async function printHtml(html: string) {
@@ -158,6 +185,13 @@ export default function PrintHtml() {
   const document = useDocument();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<PrintOptions>(loadOptions);
+  // The field's raw text, so partial input like "2." isn't rewritten while typing.
+  const [addressSpaceText, setAddressSpaceText] = useState(() => String(options.addressSpace));
+
+  const setAddressSpace = (text: string) => {
+    setAddressSpaceText(text);
+    setOptions((o) => ({ ...o, addressSpace: clampAddressSpace(text) }));
+  };
 
   const handlePrint = () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
@@ -230,6 +264,29 @@ export default function PrintHtml() {
                 ))}
               </Select>
             </FormControl>
+            <TextField
+              fullWidth
+              size="small"
+              type="number"
+              label="Space for mailing address (inches)"
+              value={addressSpaceText}
+              onChange={(e) => setAddressSpace(e.target.value)}
+              inputProps={{ min: 0, max: MAX_ADDRESS_SPACE, step: 0.25 }}
+              helperText={
+                <>
+                  Blank space at the top of the first page, from the paper's edge, for an address stamped by a mail
+                  service. Stannp covers the top-left of page one; check a test render to fine-tune:{' '}
+                  <Button
+                    size="small"
+                    sx={{ minWidth: 0, p: 0, verticalAlign: 'baseline', textTransform: 'none' }}
+                    onClick={() => setAddressSpace(String(SUGGESTED_ADDRESS_SPACE))}
+                  >
+                    use {SUGGESTED_ADDRESS_SPACE} in
+                  </Button>
+                  .
+                </>
+              }
+            />
             <Typography variant="caption" color="text.secondary">
               Leave the browser's own Margins on "Default" and Scale at 100% so these settings apply.
             </Typography>

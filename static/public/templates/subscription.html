@@ -31,6 +31,52 @@
                 <label>{{ L.T "globals.fields.name" }}</label>
                 <input type="text" name="name" value="{{ .Data.Subscriber.Name }}" maxlength="256" required />
 
+                <br /><br />
+                <label for="email">{{ L.T "subscribers.email" }}</label>
+                <input id="email" type="email" name="email" value="{{ .Data.Subscriber.Email }}" maxlength="1000" required autocomplete="email" />
+
+                <br /><br />
+                <style>
+                    .postal-fields { border: 0; padding: 0; margin: 0 0 10px 0; min-width: 0; }
+                    .postal-fields[disabled] input { opacity: 0.5; }
+                    .postal-fields p { margin: 0 0 10px 0; }
+                    .postal-fields .cols { display: flex; gap: 10px; flex-wrap: wrap; }
+                    .postal-fields .cols > p { flex: 1 1 120px; }
+                    .postal-fields .cols > p.wide { flex: 3 1 200px; }
+                </style>
+                <p>
+                    <input id="prefers_mail" type="checkbox" name="prefers_mail" value="true" onchange="togglePostal(this)" {{ if .Data.PrefersMail }}checked{{ end }} />
+                    <label for="prefers_mail">I prefer a physical newsletter</label>
+                </p>
+                <fieldset id="postal-fields" class="postal-fields" {{ if not .Data.PrefersMail }}disabled{{ end }}>
+                    <p>
+                        <label for="addr_address1">Mailing address</label>
+                        <input id="addr_address1" name="addr_address1" type="text" maxlength="200" required placeholder="Street address" value="{{ index .Data.Address "address1" }}" autocomplete="address-line1" />
+                    </p>
+                    <p>
+                        <input id="addr_address2" name="addr_address2" type="text" maxlength="200" placeholder="Apartment, suite, etc. (optional)" value="{{ index .Data.Address "address2" }}" autocomplete="address-line2" />
+                    </p>
+                    <div class="cols">
+                        <p class="wide">
+                            <input name="addr_city" type="text" maxlength="200" required placeholder="City" value="{{ index .Data.Address "city" }}" autocomplete="address-level2" />
+                        </p>
+                        <p>
+                            <input name="addr_state" type="text" maxlength="200" placeholder="State" value="{{ index .Data.Address "state" }}" autocomplete="address-level1" />
+                        </p>
+                        <p>
+                            <input name="addr_zipcode" type="text" maxlength="200" required placeholder="ZIP / postcode" value="{{ index .Data.Address "zipcode" }}" autocomplete="postal-code" />
+                        </p>
+                        <p>
+                            <input name="addr_country" type="text" maxlength="2" placeholder="Country (US)" value="{{ index .Data.Address "country" }}" autocomplete="country" />
+                        </p>
+                    </div>
+                </fieldset>
+                <script>
+                    function togglePostal(cb) {
+                        document.getElementById("postal-fields").disabled = !cb.checked;
+                    }
+                </script>
+
                 {{ if .Data.Subscriptions }}
                     <br /><br />
                     <h3>{{ L.T "public.managePrefsUnsub" }}</h3>
@@ -102,11 +148,21 @@
     }
 
     function unsubAll(e) {
-        if (e.target.checked) {
-            document.querySelector("input[name=name]").disabled = "disabled";
-        } else {
-            document.querySelector("input[name=name]").removeAttribute("disabled");
-        }
+        ["input[name=name]", "input[name=email]", "input[name=prefers_mail]"].forEach(function(q) {
+            var el = document.querySelector(q);
+            if (!el) {
+                return;
+            }
+            if (e.target.checked) {
+                el.disabled = "disabled";
+            } else {
+                el.removeAttribute("disabled");
+            }
+        });
+
+        // Unsubscribing from everything ignores the contact fields, so don't validate them.
+        var pm = document.querySelector("input[name=prefers_mail]");
+        document.getElementById("postal-fields").disabled = e.target.checked || (pm && !pm.checked);
 
         document.querySelectorAll('input[type=checkbox][name=l]').forEach(function(l) {
             if (e.target.checked) {

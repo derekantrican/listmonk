@@ -46,6 +46,10 @@
             <smtp-settings :form="form" :key="key" />
           </b-tab-item><!-- mail servers -->
 
+          <b-tab-item label="Stannp">
+            <stannp-settings :form="form" :key="key" />
+          </b-tab-item><!-- stannp -->
+
           <b-tab-item :label="$t('settings.bounces.name')">
             <bounce-settings :form="form" :key="key" />
           </b-tab-item><!-- bounces -->
@@ -75,6 +79,7 @@ import PerformanceSettings from './settings/performance.vue';
 import PrivacySettings from './settings/privacy.vue';
 import SecuritySettings from './settings/security.vue';
 import SmtpSettings from './settings/smtp.vue';
+import StannpSettings from './settings/stannp.vue';
 
 export default Vue.extend({
   components: {
@@ -84,6 +89,7 @@ export default Vue.extend({
     SecuritySettings,
     MediaSettings,
     SmtpSettings,
+    StannpSettings,
     BounceSettings,
     MessengerSettings,
     AppearanceSettings,
@@ -184,6 +190,12 @@ export default Vue.extend({
         hasDummy = 'forwardemail';
       }
 
+      if (this.isDummy(form.stannp.api_key)) {
+        form.stannp.api_key = '';
+      } else if (this.hasDummy(form.stannp.api_key)) {
+        hasDummy = 'stannp';
+      }
+
       if (this.isDummy(form['bounce.lettermint'].key)) {
         form['bounce.lettermint'].key = '';
       } else if (this.hasDummy(form['bounce.lettermint'].key)) {
@@ -234,6 +246,14 @@ export default Vue.extend({
         // Serialize the `email_headers` array map to display on the form.
         for (let i = 0; i < d.smtp.length; i += 1) {
           d.smtp[i].strEmailHeaders = JSON.stringify(d.smtp[i].email_headers, null, 4);
+        }
+
+        // Settings saved before Stannp support have no stannp row, so it comes back zero-valued.
+        if (!d.stannp.region) {
+          d.stannp.region = 'us';
+        }
+        if (!d.stannp.rate_limit) {
+          d.stannp.rate_limit = 10;
         }
 
         // Domain blocklist array to multi-line string.

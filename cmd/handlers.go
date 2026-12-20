@@ -115,6 +115,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/about", a.GetAboutInfo)
 
 		g.GET("/api/subscribers", pm(a.QuerySubscribers, "subscribers:get_all", "subscribers:get"))
+		g.POST("/api/subscribers/address/check", pm(a.CheckAddress, "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id", pm(hasID(a.GetSubscriber), "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id/activity", pm(hasID(a.GetSubscriberActivity), "subscribers:get_all", "subscribers:get"))
 		g.GET("/api/subscribers/:id/export", pm(hasID(a.ExportSubscriberData), "subscribers:get_all", "subscribers:get"))
@@ -168,6 +169,10 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/campaigns/:id/content", pm(hasID(a.CampaignContent), "campaigns:manage_all", "campaigns:manage"))
 		g.POST("/api/campaigns/:id/text", pm(hasID(a.PreviewCampaign), "campaigns:get"))
 		g.POST("/api/campaigns/:id/test", pm(hasID(a.TestCampaign), "campaigns:manage_all", "campaigns:manage"))
+		g.GET("/api/campaigns/:id/stannp/recipients", pm(hasID(a.GetStannpRecipients), "campaigns:get_all", "campaigns:get"))
+		g.GET("/api/campaigns/:id/stannp/job", pm(hasID(a.GetStannpJob), "campaigns:get_all", "campaigns:get"))
+		g.POST("/api/campaigns/:id/stannp/job", pm(hasID(a.StartStannpJob), "campaigns:send"))
+		g.DELETE("/api/campaigns/:id/stannp/job", pm(hasID(a.CancelStannpJob), "campaigns:send"))
 		g.POST("/api/campaigns", pm(a.CreateCampaign, "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id", pm(hasID(a.UpdateCampaign), "campaigns:manage_all", "campaigns:manage"))
 		g.PUT("/api/campaigns/:id/status", pm(hasID(a.UpdateCampaignStatus), "campaigns:send"))

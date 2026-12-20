@@ -68,6 +68,10 @@ type unsubTpl struct {
 	AllowWipe        bool
 	AllowPreferences bool
 	ShowManage       bool
+
+	// Postal delivery (see cmd/address.go).
+	PrefersMail bool
+	Address     map[string]string
 }
 
 type optinReq struct {
@@ -89,7 +93,12 @@ type msgTpl struct {
 
 type subFormTpl struct {
 	publicTpl
-	Lists   []models.List
+	Lists []models.List
+
+	// Postal delivery fields, shared with the manage page's template (empty on this form).
+	PrefersMail bool
+	Address     map[string]string
+
 	Captcha struct {
 		Enabled    bool
 		Provider   string
@@ -221,6 +230,8 @@ func (a *App) SubscriptionPage(c echo.Context) error {
 		AllowExport:      a.cfg.Privacy.AllowExport,
 		AllowWipe:        a.cfg.Privacy.AllowWipe,
 		AllowPreferences: a.cfg.Privacy.AllowPreferences,
+		PrefersMail:      s.Attribs[attribDelivery] == deliveryMail,
+		Address:          subscriberAddress(s),
 	}
 
 	// If the subscriber is blocklisted, throw an error.
@@ -259,6 +270,7 @@ func (a *App) SubscriptionPrefs(c echo.Context) error {
 	// Read the form.
 	var req struct {
 		Name      string   `form:"name" json:"name"`
+		Email     string   `form:"email" json:"email"`
 		ListUUIDs []string `form:"l" json:"list_uuids"`
 		Blocklist bool     `form:"blocklist" json:"blocklist"`
 		Manage    bool     `form:"manage" json:"manage"`
@@ -305,6 +317,29 @@ func (a *App) SubscriptionPrefs(c echo.Context) error {
 				"name", a.i18n.T("globals.terms.subscriber"))))
 	}
 	sub.Name = req.Name
+
+	// Contact details: e-mail and postal address / delivery preference.
+	if req.Email = strings.TrimSpace(req.Email); req.Email != "" && !strings.EqualFold(req.Email, sub.Email) {
+		em, err := a.importer.SanitizeEmail(req.Email)
+		if err != nil {
+			return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("public.errorTitle"), "", err.Error()))
+		}
+		if ex, err := a.core.GetSubscriber(0, "", em); err == nil && ex.ID != sub.ID {
+			return c.Render(http.StatusBadRequest, tplMessage,
+				makeMsgTpl(a.i18n.T("public.errorTitle"), "", a.i18n.T("subscribers.emailExists")))
+		}
+		sub.Email = em
+	}
+
+	postal, err := readPostalForm(c)
+	if err != nil {
+		msg := err.Error()
+		if e, ok := err.(*echo.HTTPError); ok {
+			msg = fmt.Sprintf("%s", e.Message)
+		}
+		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("public.errorTitle"), "", msg))
+	}
+	sub.Attribs = postal.apply(sub.Attribs)
 
 	// Update the subscriber properties in the DB.
 	if _, err := a.core.UpdateSubscriber(sub.ID, sub); err != nil {
@@ -762,6 +797,11 @@ func (a *App) processSubForm(c echo.Context) (bool, error) {
 
 	listUUIDs := pq.StringArray(req.FormListUUIDs)
 
+	postal, err := readPostalForm(c)
+	if err != nil {
+		return false, err
+	}
+
 	// Fetch the list types and ensure that they are not private.
 	listTypes, err := a.core.GetListTypes(nil, req.FormListUUIDs)
 	if err != nil {
@@ -776,9 +816,10 @@ func (a *App) processSubForm(c echo.Context) (bool, error) {
 
 	// Insert the subscriber into the DB.
 	_, hasOptin, err := a.core.InsertSubscriber(models.Subscriber{
-		Name:   req.Name,
-		Email:  req.Email,
-		Status: models.SubscriberStatusEnabled,
+		Name:    req.Name,
+		Email:   req.Email,
+		Status:  models.SubscriberStatusEnabled,
+		Attribs: postal.apply(nil),
 	}, nil, listUUIDs, false, true)
 	if err == nil {
 		return hasOptin, nil
@@ -795,7 +836,9 @@ func (a *App) processSubForm(c echo.Context) (bool, error) {
 			return false, err
 		}
 
-		// Update the subscriber's subscriptions in the DB.
+		// Update the subscriber's subscriptions in the DB. The postal details are deliberately not
+		// applied here: anyone can submit the public form with someone else's e-mail. Existing
+		// subscribers change their address from the manage-preferences link in their e-mails.
 		_, hasOptin, err := a.core.UpdateSubscriberWithLists(sub.ID, sub, nil, listUUIDs, false, false, true, nil, true)
 		if err == nil {
 			return hasOptin, nil

@@ -46,6 +46,86 @@
           </div>
         </div>
 
+        <div class="postal mb-5">
+          <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+            <b-field class="mb-0" message="">
+              <b-checkbox v-model="prefersMail" :disabled="!parsedAttribs">
+                Prefers physical letters
+              </b-checkbox>
+            </b-field>
+            <b-button size="is-small" :loading="checkingAddress" :disabled="!parsedAttribs || !address.address1"
+              @click="checkAddress">
+              <stamp-icon size="is-small" /> <span>Check address</span>
+            </b-button>
+          </div>
+
+          <p v-if="!parsedAttribs" class="has-text-danger is-size-7 mb-3">
+            {{ $t('subscribers.invalidJSON') }}. Fix the attributes JSON below to edit the address.
+          </p>
+
+          <b-notification v-if="prefersMail && missingAddress.length" type="is-warning" :closable="false"
+            class="is-size-7 py-2">
+            Letters can't be posted until the address has: {{ missingAddress.join(', ') }}.
+          </b-notification>
+
+          <b-notification v-if="addressCheck" :type="addressCheck.matched ? 'is-success' : 'is-warning'"
+            class="is-size-7 py-2" @close="addressCheck = null">
+            <template v-if="addressCheck.matched">
+              Found: <strong>{{ addressCheck.matchedAddress }}</strong>
+              <a v-if="addressCheck.suggestion" href="#" class="ml-2" @click.prevent="useSuggestion">
+                Use this address
+              </a>
+            </template>
+            <template v-else>
+              No match found. Double-check the street, city, state and ZIP.
+            </template>
+            <span class="has-text-grey"> (US Census geocoder: confirms the street address exists, not USPS
+              delivery.)</span>
+          </b-notification>
+
+          <fieldset :disabled="!parsedAttribs">
+            <div class="columns mb-0">
+              <div class="column is-8">
+                <b-field label="Address line 1" label-position="on-border">
+                  <b-input :value="address.address1" @input="(v) => setAddress('address1', v)" name="addr_address1" />
+                </b-field>
+              </div>
+              <div class="column is-4">
+                <b-field label="Address line 2" label-position="on-border">
+                  <b-input :value="address.address2" @input="(v) => setAddress('address2', v)" name="addr_address2"
+                    placeholder="Apt, suite" />
+                </b-field>
+              </div>
+            </div>
+            <div class="columns mb-0">
+              <div class="column is-4">
+                <b-field label="City" label-position="on-border">
+                  <b-input :value="address.city" @input="(v) => setAddress('city', v)" name="addr_city" />
+                </b-field>
+              </div>
+              <div class="column is-2">
+                <b-field label="State" label-position="on-border">
+                  <b-input :value="address.state" @input="(v) => setAddress('state', v)" name="addr_state" />
+                </b-field>
+              </div>
+              <div class="column is-3">
+                <b-field label="ZIP / postcode" label-position="on-border">
+                  <b-input :value="address.zipcode" @input="(v) => setAddress('zipcode', v)" name="addr_zipcode" />
+                </b-field>
+              </div>
+              <div class="column is-3">
+                <b-field label="Country" label-position="on-border">
+                  <b-input :value="address.country" @input="(v) => setAddress('country', v.toUpperCase())"
+                    name="addr_country" placeholder="US" maxlength="2" :has-counter="false" />
+                </b-field>
+              </div>
+            </div>
+            <b-field label="Company (optional)" label-position="on-border">
+              <b-input :value="address.company" @input="(v) => setAddress('company', v)" name="addr_company" />
+            </b-field>
+          </fieldset>
+        </div>
+
         <b-tabs type="is-boxed" :animated="false">
           <b-tab-item :label="$t('globals.terms.lists')" label-position="on-border">
             <list-selector :label="$t('subscribers.lists')" :placeholder="$t('subscribers.listsPlaceholder')"
@@ -185,6 +265,7 @@ import ListSelector from '../components/ListSelector.vue';
 import CopyText from '../components/CopyText.vue';
 import SubscriberActivity from '../components/SubscriberActivity.vue';
 import AttribsEditor from '../components/AttribsEditor.vue';
+import StampIcon from '../components/StampIcon.vue';
 
 export default Vue.extend({
   components: {
@@ -192,6 +273,7 @@ export default Vue.extend({
     CopyText,
     SubscriberActivity,
     AttribsEditor,
+    StampIcon,
   },
 
   props: {
@@ -216,6 +298,8 @@ export default Vue.extend({
       bounces: [],
       visibleMeta: {},
       attribsTab: 'interactive',
+      checkingAddress: false,
+      addressCheck: null,
 
       egAttribs: '{"job": "developer", "location": "Mars", "has_rocket": true}',
     };
@@ -332,6 +416,48 @@ export default Vue.extend({
       this.form.strAttribs = JSON.stringify(attribs, null, 4);
     },
 
+    // Writes attribs[key] (or removes it when empty) into the JSON text, which stays the source of truth.
+    setAttrib(key, value) {
+      const attribs = { ...this.parsedAttribs };
+      const empty = value === '' || value === null || value === undefined
+        || (typeof value === 'object' && Object.keys(value).length === 0);
+      if (empty) {
+        delete attribs[key];
+      } else {
+        attribs[key] = value;
+      }
+      this.form.strAttribs = JSON.stringify(attribs, null, 4);
+    },
+
+    setAddress(field, value) {
+      const addr = { ...this.address };
+      const v = (value || '').trim() === '' ? '' : value;
+      if (v === '') {
+        delete addr[field];
+      } else {
+        addr[field] = v;
+      }
+      this.setAttrib('address', addr);
+    },
+
+    checkAddress() {
+      this.checkingAddress = true;
+      this.addressCheck = null;
+      this.$api.checkSubscriberAddress(this.address).then((data) => {
+        this.addressCheck = data;
+      }).finally(() => {
+        this.checkingAddress = false;
+      });
+    },
+
+    // Applies the checker's standardized address, keeping line 2 and the company as entered.
+    useSuggestion() {
+      const attribs = { ...this.parsedAttribs };
+      attribs.address = { ...this.address, ...this.addressCheck.suggestion };
+      this.form.strAttribs = JSON.stringify(attribs, null, 4);
+      this.addressCheck = null;
+    },
+
     validateAttribs(str) {
       // Parse and validate attributes JSON.
       let attribs = {};
@@ -373,6 +499,32 @@ export default Vue.extend({
       } catch (e) {
         return null;
       }
+    },
+
+    prefersMail: {
+      get() {
+        return !!this.parsedAttribs && this.parsedAttribs.delivery === 'mail';
+      },
+      set(v) {
+        // Email is the default, so it's stored by removing the key.
+        this.setAttrib('delivery', v ? 'mail' : '');
+      },
+    },
+
+    address() {
+      const a = this.parsedAttribs && this.parsedAttribs.address;
+      return (a && typeof a === 'object' && !Array.isArray(a)) ? a : {};
+    },
+
+    // Mirrors the backend's check in cmd/stannp.go.
+    missingAddress() {
+      const a = this.address;
+      const country = (a.country || 'US').toUpperCase();
+      const req = { address1: 'address line 1', city: 'city', zipcode: 'ZIP / postcode' };
+      if (country === 'US') {
+        req.state = 'state';
+      }
+      return Object.keys(req).filter((k) => !String(a[k] || '').trim()).map((k) => req[k]);
     },
 
     hasOptinList() {

@@ -22,6 +22,7 @@ import (
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/messenger/email"
 	"github.com/knadh/listmonk/internal/notifs"
+	"github.com/knadh/listmonk/internal/stannp"
 	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v4"
 )
@@ -78,6 +79,7 @@ func (a *App) GetSettings(c echo.Context) error {
 	s.BouncePostmark.Password = strings.Repeat(pwdMask, utf8.RuneCountInString(s.BouncePostmark.Password))
 	s.BounceForwardEmail.Key = strings.Repeat(pwdMask, utf8.RuneCountInString(s.BounceForwardEmail.Key))
 	s.BounceLettermint.Key = strings.Repeat(pwdMask, utf8.RuneCountInString(s.BounceLettermint.Key))
+	s.Stannp.APIKey = strings.Repeat(pwdMask, utf8.RuneCountInString(s.Stannp.APIKey))
 	s.SecurityCaptcha.HCaptcha.Secret = strings.Repeat(pwdMask, utf8.RuneCountInString(s.SecurityCaptcha.HCaptcha.Secret))
 	s.OIDC.ClientSecret = strings.Repeat(pwdMask, utf8.RuneCountInString(s.OIDC.ClientSecret))
 
@@ -246,6 +248,16 @@ func (a *App) UpdateSettings(c echo.Context) error {
 	}
 	if set.BounceLettermint.Key == "" {
 		set.BounceLettermint.Key = cur.BounceLettermint.Key
+	}
+	set.Stannp.APIKey = strings.TrimSpace(set.Stannp.APIKey)
+	if set.Stannp.APIKey == "" {
+		set.Stannp.APIKey = cur.Stannp.APIKey
+	}
+	if set.Stannp.Region != "eu" {
+		set.Stannp.Region = "us"
+	}
+	if set.Stannp.RateLimit < 1 {
+		set.Stannp.RateLimit = stannp.DefaultRateLimit
 	}
 	if set.SecurityCaptcha.HCaptcha.Secret == "" {
 		set.SecurityCaptcha.HCaptcha.Secret = cur.SecurityCaptcha.HCaptcha.Secret

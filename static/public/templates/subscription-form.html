@@ -16,6 +16,47 @@
                 <input id="name" name="name" type="text" placeholder="{{ L.T "public.subName" }}" >
             </p>
 
+            <style>
+                .postal-fields { border: 0; padding: 0; margin: 0 0 10px 0; min-width: 0; }
+                .postal-fields[disabled] input { opacity: 0.5; }
+                .postal-fields p { margin: 0 0 10px 0; }
+                .postal-fields .cols { display: flex; gap: 10px; flex-wrap: wrap; }
+                .postal-fields .cols > p { flex: 1 1 120px; }
+                .postal-fields .cols > p.wide { flex: 3 1 200px; }
+            </style>
+            <p>
+                <input id="prefers_mail" type="checkbox" name="prefers_mail" value="true" onchange="togglePostal(this)" {{ if .Data.PrefersMail }}checked{{ end }} />
+                <label for="prefers_mail">I prefer a physical newsletter</label>
+            </p>
+            <fieldset id="postal-fields" class="postal-fields" {{ if not .Data.PrefersMail }}disabled{{ end }}>
+                <p>
+                    <label for="addr_address1">Mailing address</label>
+                    <input id="addr_address1" name="addr_address1" type="text" maxlength="200" required placeholder="Street address" value="{{ index .Data.Address "address1" }}" autocomplete="address-line1" />
+                </p>
+                <p>
+                    <input id="addr_address2" name="addr_address2" type="text" maxlength="200" placeholder="Apartment, suite, etc. (optional)" value="{{ index .Data.Address "address2" }}" autocomplete="address-line2" />
+                </p>
+                <div class="cols">
+                    <p class="wide">
+                        <input name="addr_city" type="text" maxlength="200" required placeholder="City" value="{{ index .Data.Address "city" }}" autocomplete="address-level2" />
+                    </p>
+                    <p>
+                        <input name="addr_state" type="text" maxlength="200" placeholder="State" value="{{ index .Data.Address "state" }}" autocomplete="address-level1" />
+                    </p>
+                    <p>
+                        <input name="addr_zipcode" type="text" maxlength="200" required placeholder="ZIP / postcode" value="{{ index .Data.Address "zipcode" }}" autocomplete="postal-code" />
+                    </p>
+                    <p>
+                        <input name="addr_country" type="text" maxlength="2" placeholder="Country (US)" value="{{ index .Data.Address "country" }}" autocomplete="country" />
+                    </p>
+                </div>
+            </fieldset>
+            <script>
+                function togglePostal(cb) {
+                    document.getElementById("postal-fields").disabled = !cb.checked;
+                }
+            </script>
+
             <ul class="lists">
                 <h2>{{ L.T "globals.terms.lists" }}</h2>
                 {{ range $i, $l := .Data.Lists }}

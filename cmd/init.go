@@ -151,6 +151,10 @@ type Config struct {
 	BounceForwardemailEnabled bool
 	BounceLettermintEnabled   bool
 
+	StannpEnabled   bool
+	StannpTestMode  bool
+	StannpRateLimit int
+
 	PermissionsRaw json.RawMessage
 	Permissions    map[string]struct{}
 }
@@ -515,6 +519,12 @@ func initConstConfig(ko *koanf.Koanf) *Config {
 	c.BouncePostmarkEnabled = ko.Bool("bounce.postmark.enabled")
 	c.BounceForwardemailEnabled = ko.Bool("bounce.forwardemail.enabled")
 	c.BounceLettermintEnabled = ko.Bool("bounce.lettermint.enabled")
+	c.StannpEnabled = ko.Bool("stannp.enabled")
+	c.StannpTestMode = ko.Bool("stannp.test_mode")
+	c.StannpRateLimit = ko.Int("stannp.rate_limit")
+	if c.StannpRateLimit < 1 {
+		c.StannpRateLimit = 10
+	}
 	c.HasLegacyUser = ko.Exists("app.admin_username") || ko.Exists("app.admin_password")
 
 	b := md5.Sum([]byte(time.Now().String()))
