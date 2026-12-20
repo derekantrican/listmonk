@@ -125,7 +125,7 @@
     <div class="buttons">
       <b-button v-if="$can('campaigns:send')" type="is-primary" :disabled="!file || ready.length === 0 || isRunning"
         :loading="starting" @click="onSend">
-        <stamp-icon /> <span>{{ sendLabel }}</span>
+        {{ sendLabel }}
       </b-button>
       <b-button v-if="isRunning && $can('campaigns:send')" type="is-danger" outlined @click="onCancel">
         Stop
@@ -194,13 +194,10 @@
 <script>
 import Vue from 'vue';
 import { mapState } from 'vuex';
-import StampIcon from './StampIcon.vue';
 
 const POLL_MS = 2000;
 
 export default Vue.extend({
-  components: { StampIcon },
-
   props: {
     campaignId: { type: Number, required: true },
   },
