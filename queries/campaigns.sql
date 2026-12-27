@@ -214,7 +214,9 @@ counts AS (
                 ELSE sl.status != 'unsubscribed'
             END
         )
-    JOIN subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
+    JOIN subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted'
+        -- Subscribers who prefer physical mail don't get regular campaigns. Keep in sync with next-campaign-subscribers.
+        AND (camps.type = 'optin' OR s.attribs->>'delivery' IS DISTINCT FROM 'mail'))
     GROUP BY camps.id
 ),
 updateCounts AS (
@@ -351,6 +353,8 @@ subs AS (
             AND s.id <= $4
              -- Subscriber should not be blacklisted.
             AND s.status != 'blocklisted'
+             -- Subscribers who prefer physical mail don't get regular campaigns. Keep in sync with next-campaigns.
+            AND ($2 = 'optin' OR s.attribs->>'delivery' IS DISTINCT FROM 'mail')
             AND (
                 -- If it's an optin campaign and the list is double-optin, only pick unconfirmed subscribers.
                 ($2 = 'optin' AND sl.status = 'unconfirmed' AND campLists.optin = 'double')
