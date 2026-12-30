@@ -350,7 +350,8 @@ import ListSelector from '../components/ListSelector.vue';
 import StannpSender from '../components/StannpSender.vue';
 import Media from './Media.vue';
 
-// localStorage pref key for the values last used to create a campaign.
+// localStorage pref key for the visual template last used to create a campaign. The server
+// doesn't record it, unlike the other values that prefill a new campaign.
 const LAST_USED_PREF = 'campaign.lastUsed';
 
 export default Vue.extend({
@@ -536,38 +537,44 @@ export default Vue.extend({
       }
     },
 
-    // Prefill a new campaign with the values used to create the previous one.
-    applyLastUsed() {
-      const p = this.$utils.getPref(LAST_USED_PREF);
-      if (!p) {
+    // Prefill a new campaign with the values of the most recently created one.
+    async applyLastUsed() {
+      const pref = this.$utils.getPref(LAST_USED_PREF);
+      if (pref && pref.visualTemplateId) {
+        this.form.visualTemplateId = pref.visualTemplateId;
+      }
+
+      let last = null;
+      try {
+        const data = await this.$api.getRecentCampaigns();
+        last = data.results.find((c) => c.type === 'regular');
+      } catch (e) {
+        // Prefilling is only a convenience. Carry on with the defaults.
+        return;
+      }
+      if (!last) {
         return;
       }
 
-      if (p.fromEmail) {
-        this.form.fromEmail = p.fromEmail;
+      if (last.fromEmail) {
+        this.form.fromEmail = last.fromEmail;
       }
 
       // Lists passed in the URL (?list_id=) take precedence.
-      if (this.selListIDs.length === 0 && Array.isArray(p.listIds)) {
-        this.selListIDs = p.listIds;
+      if (this.selListIDs.length === 0) {
+        this.selListIDs = last.lists.map((l) => l.id);
       }
 
       // Skip messengers that are no longer enabled.
-      if (p.messenger && (p.messenger === 'email' || this.serverConfig.messengers.includes(p.messenger))) {
-        this.form.messenger = p.messenger;
+      if (last.messenger === 'email' || this.serverConfig.messengers.includes(last.messenger)) {
+        this.form.messenger = last.messenger;
       }
 
-      if (p.contentType && this.contentTypes[p.contentType]) {
-        this.form.content.contentType = p.contentType;
+      if (this.contentTypes[last.contentType]) {
+        this.form.content.contentType = last.contentType;
       }
 
-      if (Array.isArray(p.tags)) {
-        this.form.tags = [...p.tags];
-      }
-
-      if (p.contentType === 'visual' && p.visualTemplateId) {
-        this.form.visualTemplateId = p.visualTemplateId;
-      }
+      this.form.tags = [...(last.tags || [])];
     },
 
     getCampaign(id) {
@@ -648,15 +655,10 @@ export default Vue.extend({
       }
 
       this.$api.createCampaign(data).then((d) => {
-        // Remember these choices to prefill the next new campaign.
-        this.$utils.setPref(LAST_USED_PREF, {
-          fromEmail: this.form.fromEmail,
-          listIds: this.form.lists.map((l) => l.id),
-          messenger: this.form.messenger,
-          contentType: this.form.content.contentType,
-          tags: this.form.tags,
-          visualTemplateId: isVisual ? this.form.visualTemplateId : null,
-        });
+        // Remember the visual template to prefill the next new campaign.
+        if (isVisual) {
+          this.$utils.setPref(LAST_USED_PREF, { visualTemplateId: this.form.visualTemplateId });
+        }
 
         this.$router.push({ name: 'campaign', hash: '#content', params: { id: d.id } });
       });

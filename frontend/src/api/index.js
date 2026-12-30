@@ -292,6 +292,16 @@ export const getCampaigns = async (params) => http.get('/api/campaigns', {
   camelCase: (keyPath) => !keyPath.startsWith('.results.*.headers'),
 });
 
+// Latest campaigns, used to prefill a new one. Doesn't touch the campaigns list in the store.
+export const getRecentCampaigns = async () => http.get('/api/campaigns', {
+  params: {
+    order_by: 'created_at', order: 'desc', per_page: 20, no_body: true,
+  },
+  loading: models.campaigns,
+  camelCase: (keyPath) => !keyPath.startsWith('.results.*.headers'),
+  disableToast: true,
+});
+
 export const getCampaign = async (id) => http.get(`/api/campaigns/${id}`, {
   loading: models.campaigns,
   camelCase: (keyPath) => !keyPath.startsWith('.headers'),
