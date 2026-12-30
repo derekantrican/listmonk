@@ -15,14 +15,16 @@ type pipe struct {
 	rate       *ratecounter.RateCounter
 	wg         *sync.WaitGroup
 	sent       atomic.Int64
-	lastID     atomic.Uint64
 	errors     atomic.Uint64
 	stopped    atomic.Bool
 	withErrors atomic.Bool
 
-	// firstID is the lowest subscriber ID fetched in this run, used to roll
-	// back the campaign checkpoint when no message in the run was sent.
-	firstID atomic.Uint64
+	// pos tracks the last subscriber it's safe to resume the campaign after.
+	pos position
+
+	// fetchedID is the last subscriber ID fetched in this run. The next batch
+	// starts after it. Only used by NextSubscribers().
+	fetchedID int
 
 	// quota is set when the campaign stopped on a used-up sending quota.
 	quota    *quotaError
@@ -94,7 +96,7 @@ func (p *pipe) NextSubscribers() (bool, error) {
 	}
 
 	// Fetch the next batch of subscribers from a 'running' campaign.
-	subs, err := p.m.store.NextSubscribers(p.camp.ID, p.m.cfg.BatchSize)
+	subs, err := p.m.store.NextSubscribers(p.camp.ID, p.fetchedID, p.m.cfg.BatchSize)
 	if err != nil {
 		return false, fmt.Errorf("error fetching campaign subscribers (%s): %v", p.camp.Name, err)
 	}
@@ -106,7 +108,7 @@ func (p *pipe) NextSubscribers() (bool, error) {
 	}
 
 	// Subscribers are fetched in ascending ID order.
-	p.firstID.CompareAndSwap(0, uint64(subs[0].ID))
+	p.fetchedID = subs[len(subs)-1].ID
 
 	// Is there a sliding window limit configured?
 	hasSliding := p.m.cfg.SlidingWindow &&
@@ -220,6 +222,7 @@ func (p *pipe) newMessage(s models.Subscriber) (CampaignMessage, error) {
 
 	msg.pipe = p
 	p.wg.Add(1)
+	p.pos.add(s.ID)
 
 	return msg, nil
 }
@@ -234,14 +237,11 @@ func (p *pipe) cleanup() {
 		p.m.pipesMut.Unlock()
 	}()
 
-	// Checkpoint the campaign at the last sent subscriber. Fetching a batch
-	// moves the DB checkpoint to the end of that batch, so if nothing in this
-	// run was sent, roll it back to just before the run's first subscriber so
-	// that resuming doesn't skip the unsent batch.
-	lastID := int(p.lastID.Load())
+	// Checkpoint the campaign at the last sent subscriber. If nothing was sent
+	// in this run, -1 leaves the checkpoint as it was.
+	lastID := p.pos.get()
 	if lastID == 0 {
-		// -1 leaves the checkpoint unchanged when no subscribers were fetched.
-		lastID = int(p.firstID.Load()) - 1
+		lastID = -1
 	}
 
 	// Update campaign's 'sent count.

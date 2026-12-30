@@ -102,11 +102,13 @@ func newTestManager(st Store) *Manager {
 }
 
 // quotaRun simulates one pipe run of campaign 1 that stopped on q after
-// sending `sent` messages, and runs its cleanup.
-func quotaRun(m *Manager, q quotaError, firstID, lastID uint64, sent int64) {
+// sending `sent` messages, the last one to lastID (0 if none), and runs its cleanup.
+func quotaRun(m *Manager, q quotaError, lastID int, sent int64) {
 	p := &pipe{camp: &models.Campaign{Base: models.Base{ID: 1}, Name: "test"}, m: m}
-	p.firstID.Store(firstID)
-	p.lastID.Store(lastID)
+	if lastID > 0 {
+		p.pos.add(lastID)
+		p.pos.finish(lastID, true)
+	}
 	p.sent.Store(sent)
 	p.OnQuotaExceeded(q)
 	p.cleanup()
@@ -117,7 +119,7 @@ func TestCleanup_QuotaDefersToResetPlusBuffer(t *testing.T) {
 	m := newTestManager(st)
 	reset := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
 
-	quotaRun(m, quotaError{RetryAfter: reset}, 10, 42, 5)
+	quotaRun(m, quotaError{RetryAfter: reset}, 42, 5)
 
 	if st.status != models.CampaignStatusScheduled {
 		t.Fatalf("status = %q, want scheduled", st.status)
@@ -134,7 +136,7 @@ func TestCleanup_QuotaWithoutResetTimePauses(t *testing.T) {
 	st := &fakeStore{}
 	m := newTestManager(st)
 
-	quotaRun(m, quotaError{Reason: "monthly quota"}, 10, 42, 5)
+	quotaRun(m, quotaError{Reason: "monthly quota"}, 42, 5)
 
 	if st.status != models.CampaignStatusPaused {
 		t.Errorf("status = %q, want paused", st.status)
@@ -148,15 +150,15 @@ func TestCleanup_QuotaPausesAfterMaxDeferrals(t *testing.T) {
 
 	// The first run sent some messages before hitting the quota; each
 	// resumed run after that hits it again without sending anything.
-	quotaRun(m, q, 10, 42, 5)
+	quotaRun(m, q, 42, 5)
 	for i := 1; i < maxDeferrals; i++ {
-		quotaRun(m, q, 43, 0, 0)
+		quotaRun(m, q, 0, 0)
 		if st.status != models.CampaignStatusScheduled {
 			t.Fatalf("deferral %d: status = %q, want scheduled", i+1, st.status)
 		}
 	}
 
-	quotaRun(m, q, 43, 0, 0)
+	quotaRun(m, q, 0, 0)
 	if st.status != models.CampaignStatusPaused {
 		t.Errorf("status = %q, want paused after %d deferrals", st.status, maxDeferrals)
 	}
@@ -171,11 +173,11 @@ func TestCleanup_SuccessfulRunResetsDeferrals(t *testing.T) {
 	q := quotaError{RetryAfter: time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)}
 
 	for i := 0; i < maxDeferrals; i++ {
-		quotaRun(m, q, 43, 0, 0)
+		quotaRun(m, q, 0, 0)
 	}
 	// This run sent messages before hitting the quota again, so the
 	// previous deferral worked and the streak starts over.
-	quotaRun(m, q, 43, 60, 10)
+	quotaRun(m, q, 60, 10)
 	if st.status != models.CampaignStatusScheduled {
 		t.Errorf("status = %q, want scheduled", st.status)
 	}
@@ -188,31 +190,9 @@ func TestCleanup_DeferFailurePauses(t *testing.T) {
 	st := &fakeStore{deferErr: errors.New("db down")}
 	m := newTestManager(st)
 
-	quotaRun(m, quotaError{RetryAfter: time.Now().Add(time.Hour)}, 10, 42, 5)
+	quotaRun(m, quotaError{RetryAfter: time.Now().Add(time.Hour)}, 42, 5)
 
 	if st.status != models.CampaignStatusPaused {
 		t.Errorf("status = %q, want paused when deferring fails", st.status)
-	}
-}
-
-func TestCleanup_CheckpointRollsBackWhenNothingSent(t *testing.T) {
-	for _, tt := range []struct {
-		name            string
-		firstID, lastID uint64
-		want            int
-	}{
-		{"sent_some", 10, 42, 42},
-		{"sent_none", 10, 0, 9},
-		{"sent_none_from_first_subscriber", 1, 0, 0},
-		{"fetched_none", 0, 0, -1},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			st := &fakeStore{}
-			m := newTestManager(st)
-			quotaRun(m, quotaError{}, tt.firstID, tt.lastID, 0)
-			if st.lastSubID != tt.want {
-				t.Errorf("checkpoint = %d, want %d", st.lastSubID, tt.want)
-			}
-		})
 	}
 }

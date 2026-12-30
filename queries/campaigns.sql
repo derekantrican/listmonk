@@ -220,9 +220,12 @@ counts AS (
     GROUP BY camps.id
 ),
 updateCounts AS (
-    WITH uc (campaign_id, sent_count) AS (SELECT * FROM unnest($1::INT[], $2::INT[]))
+    -- Save the progress of the campaigns being processed: messages sent since the last scan and
+    -- the last subscriber sent to ($3), so that they resume from there if the app stops abruptly.
+    WITH uc (campaign_id, sent_count, last_sub_id) AS (SELECT * FROM unnest($1::INT[], $2::INT[], $3::INT[]))
     UPDATE campaigns
-    SET sent = sent + uc.sent_count
+    SET sent = sent + uc.sent_count,
+        last_subscriber_id = GREATEST(last_subscriber_id, uc.last_sub_id)
     FROM uc WHERE campaigns.id = uc.campaign_id
 ),
 u AS (
@@ -322,9 +325,9 @@ SELECT campaigns.id AS campaign_id, campaigns.type as campaign_type, last_subscr
     WHERE campaigns.id = $1 AND campaigns.status='running';
 
 -- name: next-campaign-subscribers
--- Returns a batch of subscribers in a given campaign starting from the last checkpoint
--- (last_subscriber_id). Every fetch updates the checkpoint and the sent count, which means
--- every fetch returns a new batch of subscribers until all rows are exhausted.
+-- Returns a batch of subscribers in a given campaign with IDs above $3. This doesn't update the
+-- campaign's checkpoint (last_subscriber_id), as fetched subscribers haven't been sent to yet.
+-- The checkpoint is saved in next-campaigns and update-campaign-counts as messages are sent.
 --
 -- In previous versions, get-running-campaign + this was a single query spread across multiple
 -- CTEs, but despite numerous permutations and combinations, Postgres query planner simply would not use
@@ -371,11 +374,6 @@ subs AS (
             )
         ORDER BY s.id LIMIT $6
     ) subIDs JOIN subscribers s ON (s.id = subIDs.id) ORDER BY s.id
-),
-u AS (
-    UPDATE campaigns
-    SET last_subscriber_id = (SELECT MAX(id) FROM subs), updated_at = NOW()
-    WHERE (SELECT COUNT(id) FROM subs) > 0 AND id=$1
 )
 SELECT * FROM subs;
 

@@ -48,9 +48,9 @@ const (
 // Store represents a data backend, such as a database,
 // that provides subscriber and campaign records.
 type Store interface {
-	NextCampaigns(currentIDs []int64, sentCounts []int64) ([]*models.Campaign, error)
+	NextCampaigns(currentIDs []int64, sentCounts []int64, lastSubIDs []int64) ([]*models.Campaign, error)
 	HasPendingCampaigns() (bool, error)
-	NextSubscribers(campID, limit int) ([]models.Subscriber, error)
+	NextSubscribers(campID, afterID, limit int) ([]models.Subscriber, error)
 	GetCampaign(campID int) (*models.Campaign, error)
 	GetAttachment(mediaID int) (models.Attachment, error)
 	GetInlineAttachmentByFilename(filename string) (models.Attachment, string, error)
@@ -471,8 +471,8 @@ func (m *Manager) scanCampaigns(tick time.Duration) {
 			continue
 		}
 
-		ids, counts := m.getCurrentCampaigns()
-		campaigns, err := m.store.NextCampaigns(ids, counts)
+		ids, counts, lastSubIDs := m.getCurrentCampaigns()
+		campaigns, err := m.store.NextCampaigns(ids, counts, lastSubIDs)
 		if err != nil {
 			m.log.Printf("error fetching campaigns: %v", err)
 			continue
@@ -604,8 +604,7 @@ func (m *Manager) worker() {
 
 			// Increment the send rate or the error counter if there was an error.
 			if msg.pipe != nil {
-				// Mark the message as done.
-				msg.pipe.wg.Done()
+				msg.pipe.pos.finish(msg.Subscriber.ID, err == nil)
 
 				if q, ok := parseQuotaError(err); ok {
 					// The provider's sending quota is used up. Every further
@@ -616,13 +615,13 @@ func (m *Manager) worker() {
 					// and stops the campaign if the error count exceeds the threshold.
 					msg.pipe.OnError()
 				} else {
-					id := uint64(msg.Subscriber.ID)
-					if id > msg.pipe.lastID.Load() {
-						msg.pipe.lastID.Store(uint64(msg.Subscriber.ID))
-					}
 					msg.pipe.rate.Incr(1)
 					msg.pipe.sent.Add(1)
 				}
+
+				// Mark the message as done. This has to come last, as it can
+				// trigger cleanup(), which saves the state updated above.
+				msg.pipe.wg.Done()
 			}
 
 		// Arbitrary message.
@@ -639,9 +638,9 @@ func (m *Manager) worker() {
 	}
 }
 
-// getCurrentCampaigns returns the IDs of campaigns currently being processed
-// and their sent counts.
-func (m *Manager) getCurrentCampaigns() ([]int64, []int64) {
+// getCurrentCampaigns returns the IDs of campaigns currently being processed,
+// their sent counts, and the subscriber IDs they can be resumed after.
+func (m *Manager) getCurrentCampaigns() ([]int64, []int64, []int64) {
 	// Needs to return an empty slice in case there are no campaigns.
 	m.pipesMut.RLock()
 	defer m.pipesMut.RUnlock()
@@ -649,6 +648,7 @@ func (m *Manager) getCurrentCampaigns() ([]int64, []int64) {
 	var (
 		ids    = make([]int64, 0, len(m.pipes))
 		counts = make([]int64, 0, len(m.pipes))
+		subIDs = make([]int64, 0, len(m.pipes))
 	)
 	for _, p := range m.pipes {
 		ids = append(ids, int64(p.camp.ID))
@@ -657,9 +657,11 @@ func (m *Manager) getCurrentCampaigns() ([]int64, []int64) {
 		// as in the database, they're stored cumulatively (sent += $newSent).
 		counts = append(counts, p.sent.Load())
 		p.sent.Store(0)
+
+		subIDs = append(subIDs, int64(p.pos.get()))
 	}
 
-	return ids, counts
+	return ids, counts, subIDs
 }
 
 // trackLink register a URL and return its UUID to be used in message templates
